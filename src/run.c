@@ -324,6 +324,7 @@ static unsigned obj_tint(Obj *o, int *blend) {
     else if (bop == 1) { int p = o->effparam; if (p < 0) p = 0; if (p > 128) p = 128; a = 255 - p * 255 / 128; }
     return (rgb << 8) | a;
 }
+int obj_shown(Obj *o) { int b; return o && !o->dead && !o->hidden && !(o->layer < G.nlayer && G.layer[o->layer].hidden) && (obj_tint(o, &b) & 255) >= 16; } // really visible on screen
 static int zcmp(const void *a, const void *b) {
     const Obj *x = *(Obj *const *)a, *y = *(Obj *const *)b;
     if (x->layer != y->layer) return x->layer - y->layer;

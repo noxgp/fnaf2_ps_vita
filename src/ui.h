@@ -25,3 +25,8 @@ int ui_is_open(void);
 void ui_open(void);
 int ui_update(unsigned pressed, int tap, int tx, int ty); // tap: a new touch at (tx, ty) in game coordinates
 void ui_draw(void);
+
+// menu navigation with the buttons on screens that are normally touched (title, options, Custom Night, extras):
+// the arrows move a highlight between the objects the game reacts to, Cross taps it, Circle taps a "Back" item
+int nav_update(unsigned pressed, int *tapx, int *tapy); // returns 1 when a tap should be sent at (tapx, tapy) in screen coordinates
+void nav_hide(void);                                     // a real touch hides the highlight

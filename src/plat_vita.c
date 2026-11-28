@@ -192,6 +192,7 @@ static int cam_step(int cur, int dx, int dy) {
     return best;
 }
 static int tid[4] = {-1, -1, -1, -1};
+static unsigned ui_bits(unsigned b);
 static void read_input(unsigned *prevButtons) {
     for (int i = 0; i < MAXTOUCH; i++) { G.in.t[i].isnew = 0; G.in.t[i].ended = 0; }
     SceTouchData td; memset(&td, 0, sizeof td); sceTouchPeek(SCE_TOUCH_PORT_FRONT, &td, 1);
@@ -199,7 +200,7 @@ static void read_input(unsigned *prevButtons) {
     for (unsigned r = 0; r < td.reportNum && r < 8; r++) {
         int id = td.report[r].id, slot = -1;
         for (int s = 0; s < 4; s++) if (tid[s] == id) slot = s;
-        if (slot < 0) for (int s = 0; s < 4; s++) if (tid[s] < 0) { slot = s; tid[s] = id; G.in.t[s].isnew = 1; G.in.t[s].down = 1; break; }
+        if (slot < 0) for (int s = 0; s < 4; s++) if (tid[s] < 0) { slot = s; tid[s] = id; G.in.t[s].isnew = 1; G.in.t[s].down = 1; nav_hide(); break; }
         if (slot < 0) continue;
         seen[slot] = 1;
         float sx = td.report[r].x / 2.0f, sy = td.report[r].y / 2.0f; set_xf(0);
@@ -223,7 +224,11 @@ static void read_input(unsigned *prevButtons) {
           if (!t->down) t->isnew = 1; t->down = 1; int rad = 64; if (G.ngv > 19 && G.gv[19].t != 2) { int js = vi(&G.gv[19]); if (js >= 40 && js <= 200) rad = 64 * js / 100; } // follows Options > Joystick Size (100 = default)
           t->x = cx + dx * rad; t->y = cy + dy * rad; t->owner = 98; vjOn = 1;
       } else if (vjOn) { vjOn = 0; if (t->down && t->owner == 98) { t->down = 0; t->ended = 1; t->owner = 0; } }
-      if (G.fi != 3) { *prevButtons = b; return; } }
+      if (G.fi != 3) { // menus: the arrows move a highlight, Cross taps it, Circle taps Back
+          static int navTap; Touch *nt = &G.in.t[4];
+          if (navTap > 0 && --navTap == 0 && nt->down && nt->owner == 97) { nt->down = 0; nt->ended = 1; nt->owner = 0; }
+          int tx, ty; if (!vjOn && !nt->down && nav_update(ui_bits(pressed), &tx, &ty)) { nt->down = 1; nt->isnew = 1; nt->x = tx; nt->y = ty; nt->owner = 97; navTap = 3; }
+          *prevButtons = b; return; } }
     // a short tap on slot 4 releases by itself
     if (tapTicks > 0 && --tapTicks == 0 && G.in.t[4].down && G.in.t[4].owner == 99) { G.in.t[4].down = 0; G.in.t[4].ended = 1; G.in.t[4].owner = 0; }
     if (view > 0) { // in the cameras the arrows move between cameras

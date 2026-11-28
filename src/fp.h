@@ -142,6 +142,6 @@ void plat_quad(struct Tex *t, float u0, float v0, float u1, float v1, const floa
 void plat_rect(float x, float y, float w, float h, unsigned rgba);
 void plat_persp(float x, float y, float w, float h, float fb);
 void plat_vibrate(int ms);
-extern int g_hideFlashUI; // Vita settings: hide the touchscreen flashlight frame
+extern int g_hideFlashUI; int obj_shown(struct Obj *o); // Vita settings: hide the touchscreen flashlight frame
 unsigned plat_ms(void);
 #endif

@@ -2,6 +2,8 @@
 // the touchscreen flashlight frame, Return to title and Exit game. Settings live in <savedir>/vita_settings.ini.
 #include "fp.h"
 #include "ui.h"
+#include <strings.h>
+static void nav_draw(void);
 
 const unsigned ui_bindbits[NBIND] = {UB_L, UB_R, UB_CROSS, UB_CIRCLE, UB_SQUARE, UB_TRIANGLE};
 static const char *bindName[NBIND] = {"L", "R", "Cross", "Circle", "Square", "Triangle"};
@@ -139,6 +141,7 @@ static void row(int i, const char *label, const char *value, int dim) {
     else draw_text(label, 28, c, panelX + panelW / 2, y + 8, 1);
 }
 void ui_draw(void) {
+    nav_draw();
     if (!open_) return;
     build();
     plat_rect(0, 0, G.w, G.h, 0x000000B4u);
@@ -171,3 +174,100 @@ void ui_draw(void) {
     }
     if (page == P_MAIN) draw_text("Cross: select    Circle / Start: resume    Left / Right: change", 20, 0x808080, G.w / 2.0f, y0 + h + 14, 1);
 }
+
+// ---------------- button navigation in the game's own menus ----------------
+static int navFrame = -1, nNavOi, navOn; static uint16_t navOi[64]; static Obj *navSel;
+static void nav_add(uint16_t h) { for (int i = 0; i < nNavOi; i++) if (navOi[i] == h) return; if (nNavOi < 64) navOi[nNavOi++] = h; }
+static void nav_scan(void) {
+    nNavOi = 0; navSel = NULL; navOn = 0; navFrame = G.fi;
+    for (int g = 0; g < G.ng; g++) for (int k = 0; k < G.g[g].nc; k++) {
+        Evt *c = &G.g[g].c[k]; OI *eo = c->type >= 32 ? oi_get(c->oi) : NULL;
+        int click = c->type == -6 && c->num == -7, touch = eo && eo->ext_kind == XK_TOUCH;
+        if (!click && !touch) continue;
+        for (int j = 0; j < c->np; j++) { Param *p = &c->p[j]; if (p->code != 1) continue;
+            if (p->s[0] >= 0) nav_add((uint16_t)p->s[1]);
+            else { int qi = p->s[0] & 0x7FFF; if (qi < G.nq) for (int m = 0; m < G.q[qi].n; m++) nav_add(G.q[qi].oi[m]->handle); } }
+    }
+}
+static int nav_rect(Obj *o, float *x, float *y, float *w, float *h) {
+    int l, t, r, b; obj_rect(o, &l, &t, &r, &b); *x = l - G.winx; *y = t - G.winy; *w = r - l; *h = b - t;
+    if (*w < 8 || *h < 8 || *w > G.w * 0.8f || *h > G.h * 0.8f) return 0; // skip dots and full-screen touch zones
+    return *x + *w > 0 && *y + *h > 0 && *x < G.w && *y < G.h;
+}
+static int is_target(Obj *o) { if (!o || o->dead) return 0; for (int i = 0; i < nNavOi; i++) if (o->oi->handle == navOi[i]) return 1; return 0; }
+// the items: visible objects the game reacts to, and hidden touch zones that sit on a visible button (highlight the button, tap the zone)
+typedef struct { Obj *key; float x, y, w, h, tx, ty; } NavItem;
+static NavItem nit[96]; static int nn;
+static void nav_items(void) {
+    nn = 0;
+    for (int i = 0; i < G.nobjslots && nn < 96; i++) {
+        Obj *o = G.obj[i]; float x, y, w, h; if (!is_target(o) || !nav_rect(o, &x, &y, &w, &h) || (!o->hidden && !obj_shown(o))) continue;
+        NavItem e = {o, x, y, w, h, x + w / 2, y + h / 2};
+        if (o->hidden) { // a hidden zone counts only when a visible object is under its centre
+            Obj *vis = NULL; float vx = 0, vy = 0, vw = 0, vh = 0;
+            for (int j = 0; j < G.nobjslots; j++) { Obj *v = G.obj[j]; float a, bb, c, d; if (!v || v == o || v->type < 2 || !obj_shown(v) || !nav_rect(v, &a, &bb, &c, &d)) continue;
+                float ox0 = a > x ? a : x, oy0 = bb > y ? bb : y, ox1 = a + c < x + w ? a + c : x + w, oy1 = bb + d < y + h ? bb + d : y + h; // most of the object lies inside the zone
+                if (ox1 > ox0 && oy1 > oy0 && (ox1 - ox0) * (oy1 - oy0) >= c * d * 0.6f && (!vis || c * d < vw * vh)) { vis = v; vx = a; vy = bb; vw = c; vh = d; } }
+            if (!vis) { // or a backdrop label (e.g. "Back" drawn into the background layer)
+                int found = 0;
+                for (int k = 0; k < G.nlo && !found; k++) { LO *lo = &G.lo[k]; OI *bo = oi_get(lo->oi); if (!bo || bo->type > 1 || bo->bimage < 0 || bo->bimage >= G.nimg) continue;
+                    float bw = G.img[bo->bimage].w, bh = G.img[bo->bimage].h, bx = lo->x - G.winx, by = lo->y - G.winy;
+                    if (bw > G.w * 0.8f || bh > G.h * 0.8f) continue;
+                    if (e.tx >= bx && e.tx < bx + bw && e.ty >= by && e.ty < by + bh) { found = 1; float ix0 = bx > x ? bx : x, iy0 = by > y ? by : y, ix1 = bx + bw < x + w ? bx + bw : x + w, iy1 = by + bh < y + h ? by + bh : y + h; e.x = ix0; e.y = iy0; e.w = ix1 - ix0; e.h = iy1 - iy0; } }
+                if (!found) continue;
+                if (!nn || 1) { e.tx = e.x + e.w / 2; e.ty = e.y + e.h / 2; }
+                int dup = 0; for (int k = 0; k < nn; k++) if (nit[k].key == o) dup = 1; if (!dup && nn < 96) nit[nn++] = e;
+                continue;
+            }
+            float ix0 = vx > x ? vx : x, iy0 = vy > y ? vy : y, ix1 = vx + vw < x + w ? vx + vw : x + w, iy1 = vy + vh < y + h ? vy + vh : y + h;
+            e.key = vis; e.x = vx; e.y = vy; e.w = vw; e.h = vh; e.tx = (ix0 + ix1) / 2; e.ty = (iy0 + iy1) / 2;
+        }
+        int dup = 0; for (int k = 0; k < nn; k++) if (e.tx >= nit[k].x && e.tx < nit[k].x + nit[k].w && e.ty >= nit[k].y && e.ty < nit[k].y + nit[k].h &&
+                                                     nit[k].tx >= e.x && nit[k].tx < e.x + e.w && nit[k].ty >= e.y && nit[k].ty < e.y + e.h) { dup = 1; if (!o->hidden && nit[k].key != o) nit[k] = e; break; }
+        if (!dup) nit[nn++] = e;
+    }
+}
+static NavItem *nav_find(Obj *key) { for (int i = 0; i < nn; i++) if (nit[i].key == key) return &nit[i]; return NULL; }
+static int has_back(Obj *o) {
+    const char *s = o->type == 3 && o->text ? o->text : o->oi->name; if (!s) return 0;
+    for (; *s; s++) if (!strncasecmp(s, "back", 4)) return 1;
+    return 0;
+}
+void nav_hide(void) { navOn = 0; }
+int nav_update(unsigned pressed, int *tapx, int *tapy) {
+    if (navFrame != G.fi) nav_scan();
+    if (!nNavOi || !(pressed & (UB_UP | UB_DOWN | UB_LEFT | UB_RIGHT | UB_CROSS | UB_CIRCLE))) return 0;
+    nav_items(); if (!nn) return 0;
+    NavItem *cur = nav_find(navSel);
+    if (pressed & UB_CIRCLE) { // Back
+        for (int i = 0; i < nn; i++) if (has_back(nit[i].key)) { *tapx = (int)nit[i].tx; *tapy = (int)nit[i].ty; return 1; }
+        return 0;
+    }
+    if (!navOn || !cur) { // the first press only shows the highlight on the top-left item
+        if (!cur) { float bs = 1e9f; for (int i = 0; i < nn; i++) { float sc = nit[i].y * 4 + nit[i].x; if (sc < bs) { bs = sc; cur = &nit[i]; } } }
+        navSel = cur->key; navOn = 1; if (!(pressed & UB_CROSS)) return 0;
+    }
+    if (pressed & UB_CROSS) { *tapx = (int)cur->tx; *tapy = (int)cur->ty; return 1; }
+    float cx = cur->x + cur->w / 2, cy = cur->y + cur->h / 2;
+    if (pressed & (UB_UP | UB_DOWN)) { // up / down walk the items in reading order, like a list
+        int ord[96]; float key[96]; int n = 0, at = 0;
+        for (int i = 0; i < nn; i++) { float k = (float)(int)((nit[i].y + nit[i].h / 2) / 24) * 10000 + nit[i].x + nit[i].w / 2; int j = n++;
+            while (j > 0 && key[j - 1] > k) { ord[j] = ord[j - 1]; key[j] = key[j - 1]; j--; } ord[j] = i; key[j] = k; }
+        for (int i = 0; i < n; i++) if (&nit[ord[i]] == cur) at = i;
+        navSel = nit[ord[(at + ((pressed & UB_DOWN) ? 1 : n - 1)) % n]].key;
+        return 0;
+    }
+    int dx = (pressed & UB_RIGHT) ? 1 : -1; NavItem *best = NULL; float bs = 1e9f;
+    for (int i = 0; i < nn; i++) { if (&nit[i] == cur) continue;
+        float ax = nit[i].x + nit[i].w / 2 - cx, ay = nit[i].y + nit[i].h / 2 - cy, along = ax * dx, perp = fabsf(ay);
+        if (along <= 4) continue; float sc = along + perp * 2.5f; if (sc < bs) { bs = sc; best = &nit[i]; } }
+    if (best) navSel = best->key;
+    return 0;
+}
+static void nav_draw(void) {
+    if (!navOn || open_ || navFrame != G.fi) return;
+    nav_items(); NavItem *e = nav_find(navSel); if (!e) return;
+    float x = e->x - 6, y = e->y - 6, w = e->w + 12, h = e->h + 12; unsigned c = 0xFFD040E0u;
+    plat_rect(x, y, w, 3, c); plat_rect(x, y + h - 3, w, 3, c); plat_rect(x, y, 3, h, c); plat_rect(x + w - 3, y, 3, h, c);
+}
+void nav_debug(void) { if (navFrame != G.fi) nav_scan(); nav_items(); for (int i = 0; i < nn; i++) printf("item %d key #%d '%s' box %.0f,%.0f %.0fx%.0f tap %.0f,%.0f\n", i, nit[i].key->idx, nit[i].key->oi->name ? nit[i].key->oi->name : "", nit[i].x, nit[i].y, nit[i].w, nit[i].h, nit[i].tx, nit[i].ty); }
