@@ -374,6 +374,8 @@ void frame_draw(void) {
                 else if (oi->cdisp == 4) { int im = counter_frame(o); if (im >= 0) draw_img(im, x, y, 1, 1, 0, tint, blend, 1); }
             }
             else if (o->type == 3 && o->oi->tn) {
+                // the subtitle text templates sit above the frame; when the game shows every instance, the bottom-aligned one would peek in at the top
+                if (o->y < 0 && o->oi->name && !strncmp(o->oi->name, "subtitles", 9)) continue;
                 OI *oi = o->oi; TextDef *td = &oi->texts[o->tpara < oi->tn ? o->tpara : 0];
                 if (o->tdirty || !o->ttex) {
                     if (o->ttex) { plat_tex_free(o->ttex); o->ttex = NULL; }

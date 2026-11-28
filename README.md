@@ -67,6 +67,7 @@ The generated `game` folder contains the game's files. Keep it for yourself and 
 - Custom Night: the animatronic names and levels are shown on the right portraits
 - Survival Kit / unlock descriptions match the selected item
 - Office: holding the flashlight button no longer stops the arrow buttons from turning the view
+- Forced subtitles (newspaper, "It's Me", ending screens) no longer show a second copy in the top-right corner, and the text is drawn in front of its background
 
 **v1.0.2**
 - Options > Display Mode: the 4:3 setting now keeps the original aspect ratio with black borders.
