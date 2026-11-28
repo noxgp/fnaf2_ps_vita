@@ -177,7 +177,7 @@ void ui_draw(void) {
 static int navFrame = -1, nNavOi, navOn; static uint16_t navOi[64]; static Obj *navSel;
 static void nav_add(uint16_t h) { for (int i = 0; i < nNavOi; i++) if (navOi[i] == h) return; if (nNavOi < 64) navOi[nNavOi++] = h; }
 static void nav_scan(void) {
-    nNavOi = 0; navSel = NULL; navOn = 0; navFrame = G.fi;
+    nNavOi = 0; navSel = NULL; navFrame = G.fi; // navOn stays: after Cross opens a new screen the cursor shows up there right away
     for (int g = 0; g < G.ng; g++) for (int k = 0; k < G.g[g].nc; k++) {
         Evt *c = &G.g[g].c[k]; OI *eo = c->type >= 32 ? oi_get(c->oi) : NULL;
         int click = c->type == -6 && c->num == -7, touch = eo && eo->ext_kind == XK_TOUCH;
@@ -199,11 +199,11 @@ static NavItem nit[96]; static int nn;
 static void nav_items(void) {
     nn = 0;
     for (int i = 0; i < G.nobjslots && nn < 96; i++) {
-        Obj *o = G.obj[i]; float x, y, w, h; if (!is_target(o) || !nav_rect(o, &x, &y, &w, &h) || (!o->hidden && !obj_shown(o))) continue;
+        Obj *o = G.obj[i]; float x, y, w, h; if (!is_target(o) || o->type == 3 || !nav_rect(o, &x, &y, &w, &h) || (!o->hidden && !obj_shown(o))) continue; // buttons only, not texts like the version number
         NavItem e = {o, x, y, w, h, x + w / 2, y + h / 2};
         if (o->hidden) { // a hidden zone counts only when a visible object is under its centre
             Obj *vis = NULL; float vx = 0, vy = 0, vw = 0, vh = 0;
-            for (int j = 0; j < G.nobjslots; j++) { Obj *v = G.obj[j]; float a, bb, c, d; if (!v || v == o || v->type < 2 || !obj_shown(v) || !nav_rect(v, &a, &bb, &c, &d)) continue;
+            for (int j = 0; j < G.nobjslots; j++) { Obj *v = G.obj[j]; float a, bb, c, d; if (!v || v == o || v->type != 2 || !obj_shown(v) || !nav_rect(v, &a, &bb, &c, &d)) continue;
                 float ox0 = a > x ? a : x, oy0 = bb > y ? bb : y, ox1 = a + c < x + w ? a + c : x + w, oy1 = bb + d < y + h ? bb + d : y + h; // most of the object lies inside the zone
                 if (ox1 > ox0 && oy1 > oy0 && (ox1 - ox0) * (oy1 - oy0) >= c * d * 0.6f && (!vis || c * d < vw * vh)) { vis = v; vx = a; vy = bb; vw = c; vh = d; } }
             if (!vis) { // or a backdrop label (e.g. "Back" drawn into the background layer)
@@ -225,6 +225,7 @@ static void nav_items(void) {
         if (!dup) nit[nn++] = e;
     }
 }
+static NavItem *nav_first(void) { NavItem *b = NULL; float bs = 1e18f; for (int i = 0; i < nn; i++) { float k = (float)(int)((nit[i].y + nit[i].h / 2) / 24) * 10000 + nit[i].x + nit[i].w / 2; if (k < bs) { bs = k; b = &nit[i]; } } return b; }
 static NavItem *nav_find(Obj *key) { for (int i = 0; i < nn; i++) if (nit[i].key == key) return &nit[i]; return NULL; }
 static int has_back(Obj *o) {
     const char *s = o->type == 3 && o->text ? o->text : o->oi->name; if (!s) return 0;
@@ -242,7 +243,7 @@ int nav_update(unsigned pressed, int *tapx, int *tapy) {
         return 0;
     }
     if (!navOn || !cur) { // the first press only shows the highlight on the top-left item
-        if (!cur) { float bs = 1e9f; for (int i = 0; i < nn; i++) { float sc = nit[i].y * 4 + nit[i].x; if (sc < bs) { bs = sc; cur = &nit[i]; } } }
+        if (!cur) cur = nav_first();
         navSel = cur->key; navOn = 1; if (!(pressed & UB_CROSS)) return 0;
     }
     if (pressed & UB_CROSS) { *tapx = (int)cur->tx; *tapy = (int)cur->ty; return 1; }
@@ -263,10 +264,13 @@ int nav_update(unsigned pressed, int *tapx, int *tapy) {
     return 0;
 }
 void nav_place(void) { // no box of our own: the game's own arrow cursor goes next to the selected item, where a touch would put it
-    if (!navOn || open_ || navFrame != G.fi) return;
-    nav_items(); NavItem *e = nav_find(navSel); if (!e) return;
+    if (!navOn || open_) return;
+    Obj *cur = NULL; for (int i = 0; i < G.nobjslots && !cur; i++) { Obj *c = G.obj[i]; if (c && !c->dead && c->oi->name && !strncmp(c->oi->name, "cursor", 6)) cur = c; }
+    if (!cur) return; // only the menu screens have the game's cursor (keeps this off the office and minigames)
+    if (navFrame != G.fi) nav_scan();
+    nav_items(); NavItem *e = nav_find(navSel); if (!e) { e = nav_first(); if (!e) return; navSel = e->key; } // the selected button went away (new screen, dialog): start at the first one
     for (int i = 0; i < G.nobjslots; i++) { Obj *c = G.obj[i];
         if (!c || c->dead || !c->oi->name || strncmp(c->oi->name, "cursor", 6)) continue;
         int l, t, r, b; obj_rect(e->key, &l, &t, &r, &b); c->x = l - 32; c->y = (t + b) / 2; } // like the game: X = left edge - 32, Y = the middle of the button
 }
-void nav_debug(void) { if (navFrame != G.fi) nav_scan(); nav_items(); for (int i = 0; i < nn; i++) printf("item %d key #%d '%s' box %.0f,%.0f %.0fx%.0f tap %.0f,%.0f\n", i, nit[i].key->idx, nit[i].key->oi->name ? nit[i].key->oi->name : "", nit[i].x, nit[i].y, nit[i].w, nit[i].h, nit[i].tx, nit[i].ty); }
+void nav_debug(void) { if (navFrame != G.fi) nav_scan(); nav_items(); printf("selected %s\n", navSel && navSel->oi->name ? navSel->oi->name : "-"); for (int i = 0; i < nn; i++) printf("item %d key #%d '%s' box %.0f,%.0f %.0fx%.0f tap %.0f,%.0f\n", i, nit[i].key->idx, nit[i].key->oi->name ? nit[i].key->oi->name : "", nit[i].x, nit[i].y, nit[i].w, nit[i].h, nit[i].tx, nit[i].ty); }
