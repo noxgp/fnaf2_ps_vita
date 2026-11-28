@@ -3,7 +3,6 @@
 #include "fp.h"
 #include "ui.h"
 #include <strings.h>
-static void nav_draw(void);
 
 const unsigned ui_bindbits[NBIND] = {UB_L, UB_R, UB_CROSS, UB_CIRCLE, UB_SQUARE, UB_TRIANGLE};
 static const char *bindName[NBIND] = {"L", "R", "Cross", "Circle", "Square", "Triangle"};
@@ -141,7 +140,6 @@ static void row(int i, const char *label, const char *value, int dim) {
     else draw_text(label, 28, c, panelX + panelW / 2, y + 8, 1);
 }
 void ui_draw(void) {
-    nav_draw();
     if (!open_) return;
     build();
     plat_rect(0, 0, G.w, G.h, 0x000000B4u);
@@ -264,10 +262,11 @@ int nav_update(unsigned pressed, int *tapx, int *tapy) {
     if (best) navSel = best->key;
     return 0;
 }
-static void nav_draw(void) {
+void nav_place(void) { // no box of our own: the game's own arrow cursor goes next to the selected item, where a touch would put it
     if (!navOn || open_ || navFrame != G.fi) return;
     nav_items(); NavItem *e = nav_find(navSel); if (!e) return;
-    float x = e->x - 6, y = e->y - 6, w = e->w + 12, h = e->h + 12; unsigned c = 0xFFD040E0u;
-    plat_rect(x, y, w, 3, c); plat_rect(x, y + h - 3, w, 3, c); plat_rect(x, y, 3, h, c); plat_rect(x + w - 3, y, 3, h, c);
+    for (int i = 0; i < G.nobjslots; i++) { Obj *c = G.obj[i];
+        if (!c || c->dead || !c->oi->name || strncmp(c->oi->name, "cursor", 6)) continue;
+        int l, t, r, b; obj_rect(e->key, &l, &t, &r, &b); c->x = l - 32; c->y = (t + b) / 2; } // like the game: X = left edge - 32, Y = the middle of the button
 }
 void nav_debug(void) { if (navFrame != G.fi) nav_scan(); nav_items(); for (int i = 0; i < nn; i++) printf("item %d key #%d '%s' box %.0f,%.0f %.0fx%.0f tap %.0f,%.0f\n", i, nit[i].key->idx, nit[i].key->oi->name ? nit[i].key->oi->name : "", nit[i].x, nit[i].y, nit[i].w, nit[i].h, nit[i].tx, nit[i].ty); }

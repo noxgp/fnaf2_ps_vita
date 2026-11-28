@@ -352,6 +352,7 @@ static void draw_credit(void) {
     }
 }
 void frame_draw(void) {
+    nav_place();
     drawFrame++; cache_trim();
     static Obj *list[MAXOBJ]; int n = 0, persp = 0;
     for (int i = 0; i < G.nobjslots; i++) { Obj *o = G.obj[i]; if (!o || o->dead || o->hidden) continue; if (o->type >= 32 && o->oi->ext_kind != XK_KYSO && o->oi->ext_kind != XK_PERSP) continue; if (o->type >= 32 && o->oi->ext_kind == XK_PERSP) persp = 1; list[n++] = o; }

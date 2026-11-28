@@ -32,7 +32,7 @@ Press **Start** to pause. In the pause menu, **Controls** lets you pick a layout
 | Cameras (Prize Corner) | △ | △ | Wind the music box |
 | During the call | ○ or Select | Select | Mute call |
 | Minigames | arrows / left stick | arrows / left stick | Move |
-| Menus (title, Options, Custom Night, Unlocks) | arrows / ✕ / ○ | arrows / ✕ / ○ | Move the highlight / select / back |
+| Menus (title, Options, Custom Night, Unlocks) | arrows / ✕ / ○ | arrows / ✕ / ○ | Move the game's >> cursor / select / back |
 | Anywhere | Start | Start | Pause menu |
 
 The pause menu can also hide the touchscreen flashlight frame (the touch area keeps working), return to the title screen or exit the game. Everything else works with the touch screen, like on Android.
@@ -78,7 +78,7 @@ The generated `game` folder contains the game's files. Keep it for yourself and 
 - Control layouts: Contextual (default), Classic and Custom, saved to `ux0:data/fnaf2/save/vita_settings.ini`
 - Option to hide the touchscreen flashlight frame
 - Mute call moved from Select + Start to Select (and ○ in the Contextual layout)
-- Menus work with the buttons: the arrows move a highlight between New Game, Continue, Options and the other items, ✕ selects and ○ goes back
+- Menus work with the buttons: the arrows move the game's own >> cursor between New Game, Continue, Options and the other items, ✕ selects and ○ goes back
 - New LiveArea artwork
 - Forced subtitles (newspaper, "It's Me", ending screens) no longer show a second copy in the top-right corner, and the text is drawn in front of its background
 

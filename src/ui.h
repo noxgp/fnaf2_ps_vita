@@ -30,3 +30,4 @@ void ui_draw(void);
 // the arrows move a highlight between the objects the game reacts to, Cross taps it, Circle taps a "Back" item
 int nav_update(unsigned pressed, int *tapx, int *tapy); // returns 1 when a tap should be sent at (tapx, tapy) in screen coordinates
 void nav_hide(void);                                     // a real touch hides the highlight
+void nav_place(void);                                   // puts the game's own arrow cursor next to the selected item (called before drawing)
