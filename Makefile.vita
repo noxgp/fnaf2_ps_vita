@@ -7,7 +7,7 @@ DATA    ?= vpk/data
 PREFIX   = arm-vita-eabi
 CC       = $(PREFIX)-gcc
 V2D      = third/libvita2d/libvita2d
-SRC = src/load.c src/run.c src/evt.c src/ext.c src/font.c src/audio.c src/third.c src/plat_vita.c third/lz4/lib/lz4.c \
+SRC = src/load.c src/run.c src/evt.c src/ext.c src/font.c src/audio.c src/ui.c src/third.c src/plat_vita.c third/lz4/lib/lz4.c \
       $(V2D)/source/vita2d.c $(V2D)/source/vita2d_texture.c $(V2D)/source/vita2d_draw.c $(V2D)/source/utils.c
 SHD = $(wildcard $(V2D)/shader/compiled/*_gxp.o)
 CFLAGS = -Wl,-q -O2 -g -std=gnu11 -ffast-math -mfpu=neon -mcpu=cortex-a9 -Wall -Wno-unused-function -Wno-misleading-indentation \

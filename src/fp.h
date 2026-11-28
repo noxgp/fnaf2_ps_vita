@@ -133,7 +133,7 @@ uint8_t *font_render(int px, const char *text, int w, int h, int flags, int colo
 void snd_init(void); void snd_preload_all(void); void snd_play(int handle, int chan, int loops); void snd_stop_chan(int chan); void snd_stop_all(void); void snd_stop_sample(int handle);
 void snd_set_vol(int chan, int vol); void snd_set_main(int vol); int snd_chan_playing(int chan); int snd_chan_paused(int chan); int snd_sample_playing(int handle);
 int snd_chan_pos(int chan); const char *snd_chan_name(int chan); void snd_mix(int16_t *out, int frames); void snd_pause_all(int p);
-int snd_find(const char *name);
+int snd_find(const char *name); void snd_global_pause(int p);
 // plat
 struct Tex *plat_tex(int w, int h, int fmt, const uint8_t *px, int stride);
 void plat_tex_free(struct Tex *t);
@@ -142,5 +142,6 @@ void plat_quad(struct Tex *t, float u0, float v0, float u1, float v1, const floa
 void plat_rect(float x, float y, float w, float h, unsigned rgba);
 void plat_persp(float x, float y, float w, float h, float fb);
 void plat_vibrate(int ms);
+extern int g_hideFlashUI; // Vita settings: hide the touchscreen flashlight frame
 unsigned plat_ms(void);
 #endif

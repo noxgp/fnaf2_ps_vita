@@ -1,5 +1,6 @@
 // runtime: objects, animations, frame lifecycle, rendering, image cache
 #include "fp.h"
+#include "ui.h"
 #define STBI_ONLY_JPEG
 #define STBI_SUPPORT_ZLIB
 #define STBI_NO_STDIO
@@ -252,6 +253,7 @@ static void frame_preload(void) {
     for (int i = 0; i < G.ng; i++) for (int k = 0; k < G.g[i].na; k++) { Evt *a = &G.g[i].a[k]; if (a->type == -5 && a->np && a->p[0].ptr) preload_oi(a->p[0].b, seen); }
     free(seen); logf_("preload %u ms", plat_ms() - t0);
 }
+int g_hideFlashUI;
 void frame_start(int idx) {
     frame_end(); fa_reset();
     G.fi = idx; frame_parse(idx);
@@ -365,6 +367,7 @@ void frame_draw(void) {
         for (; k < n && list[k]->layer <= L; k++) {
             Obj *o = list[k]; if (o->layer != L || ly->hidden) continue;
             int blend; unsigned tint = obj_tint(o, &blend); float x = o->x - G.winx, y = o->y - G.winy; // objects are in frame space
+            if (g_hideFlashUI && o->type == 2 && o->oi->name && (!strncmp(o->oi->name, "hudFlashlightHitbox", 19) || !strncmp(o->oi->name, "hudFlashlightCorner", 19) || !strncmp(o->oi->name, "hudFlashlightText", 17))) continue; // Settings > Touch flashlight frame: Hidden (the touch area still works)
             if (o->type == 2 || (o->type >= 32 && o->oi->ext_kind == XK_KYSO)) { int im = obj_image(o); if (im >= 0) draw_img(im, x, y, o->sx, o->sy, o->angle, tint, blend, 1); }
             else if (o->type >= 32) plat_persp(x, y, o->w, o->h, ext_persp_fb(o));
             else if (o->type == 7 && o->oi->has_cdisp) {
@@ -388,6 +391,7 @@ void frame_draw(void) {
         }
     }
     draw_credit();
+    ui_draw(); // pause menu (Vita)
     plat_present();
 }
 

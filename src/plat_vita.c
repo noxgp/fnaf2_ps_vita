@@ -1,5 +1,6 @@
 // PS Vita backend: vita2d rendering, texture memory pool, touch + buttons, audio thread
 #include "fp.h"
+#include "ui.h"
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/sysmem.h>
@@ -160,17 +161,12 @@ static int audio_thread(SceSize args, void *argp) {
 // ---------------- input ----------------
 typedef struct VBtn { unsigned mask; int x, y, slot; const char *obj; int mode; } VBtn; // mode: 0 any, 1 office only, 2 cameras only, 3 cam 11 only, 4 only while obj is visible
 static VBtn vbtn[] = {
-    {SCE_CTRL_LTRIGGER | SCE_CTRL_L1, 267, 724, 4, NULL, 0},   // mask bar
-    {SCE_CTRL_RTRIGGER | SCE_CTRL_R1, 756, 724, 4, NULL, 0},   // camera bar
-    {SCE_CTRL_SELECT | SCE_CTRL_START, 0, 0, 4, "mute call", 4}, // mute call (only while the button is shown, otherwise the tap would turn the office view)
-    {SCE_CTRL_TRIANGLE, 233, 595, 7, NULL, 3},                 // wind the music box (cam 11, hold)
-    {SCE_CTRL_CROSS, 490, 345, 5, NULL, 1},                    // flashlight down the hall (hold)
-    {SCE_CTRL_CROSS, 232, 296, 5, NULL, 2},                    // flashlight on the camera (hold)
+    {SCE_CTRL_SELECT, 0, 0, 4, "mute call", 4},                // mute call (only while the button is shown, otherwise the tap would turn the office view)
     {SCE_CTRL_LEFT, 40, 640, 7, NULL, 1},                      // look left (hold; own slot so the flashlight can be held at the same time)
     {SCE_CTRL_RIGHT, 984, 640, 7, NULL, 1},                    // look right (hold)
-    {SCE_CTRL_SQUARE, 0, 0, 6, "lightLeftHitbox", 1},          // left vent light (hold)
-    {SCE_CTRL_CIRCLE, 0, 0, 6, "lightRightHitbox", 1},         // right vent light (hold)
 };
+// L, R and the face buttons do what the chosen layout says (pause menu > Controls)
+static const unsigned bindMask[NBIND] = {SCE_CTRL_LTRIGGER | SCE_CTRL_L1, SCE_CTRL_RTRIGGER | SCE_CTRL_R1, SCE_CTRL_CROSS, SCE_CTRL_CIRCLE, SCE_CTRL_SQUARE, SCE_CTRL_TRIANGLE};
 // camera map buttons (screen position of CAM 01..12)
 static const short camPos[12][2] = {{602,565},{726,566},{602,491},{729,491},{604,646},{727,646},{758,419},{603,416},{915,390},{847,497},{966,465},{941,570}};
 static int tapTicks;
@@ -215,6 +211,10 @@ static void read_input(unsigned *prevButtons) {
     static int stickOk; if (pad.lx > 64 && pad.lx < 192) stickOk = 1; // only trust the stick once it reported a centred value
     if (stickOk) { if (pad.lx < 50) b |= SCE_CTRL_LEFT; if (pad.lx > 205) b |= SCE_CTRL_RIGHT; if (pad.ly < 50) b |= SCE_CTRL_UP; if (pad.ly > 205) b |= SCE_CTRL_DOWN; }
     unsigned pressed = b & ~*prevButtons, released = ~b & *prevButtons;
+    if (pressed & SCE_CTRL_START) { // pause: let go of everything the game holds and stop the sound
+        for (int i = 0; i < MAXTOUCH; i++) { if (G.in.t[i].down) G.in.t[i].ended = 1; G.in.t[i].down = 0; G.in.t[i].owner = 0; }
+        for (int s2 = 0; s2 < 4; s2++) tid[s2] = -1;
+        ui_open(); snd_global_pause(1); *prevButtons = b; return; }
     int view = cam_view();
     // minigames: the arrows hold the on-screen joystick (vjoy_dpad) in the pressed direction
     { static int vjOn; Touch *t = &G.in.t[5]; int cx, cy; Obj *vj = find_obj("vjoy_dpad");
@@ -231,6 +231,27 @@ static void read_input(unsigned *prevButtons) {
         for (int k = 0; k < 4; k++) if (pressed & dm[k]) { int c = cam_step(view, ddx[k], ddy[k]); Touch *t = &G.in.t[4];
             if (c >= 0 && !t->down) { t->down = 1; t->isnew = 1; t->x = camPos[c][0]; t->y = camPos[c][1]; t->owner = 99; tapTicks = 3; } }
     }
+    for (int k = 0; k < NBIND; k++) {
+        int owner = 100 + k;
+        if (pressed & bindMask[k]) {
+            int act = ui_action_for(k), slot = -1, x = 0, y = 0; const char *obj = NULL;
+            if (act == A_LIGHT_SIDE) { // the vent light on the side you face, the hallway flashlight in the middle, the camera flashlight on the monitor
+                int range = G.fw - G.w; act = view ? A_FLASH : (range > 0 && G.winx < range / 3) ? A_LIGHT_L : (range > 0 && G.winx > range * 2 / 3) ? A_LIGHT_R : A_FLASH; }
+            switch (act) {
+            case A_MONITOR: slot = 4; x = 756; y = 724; break;
+            case A_MASK: if (!view) { slot = 4; x = 267; y = 724; } break;
+            case A_FLASH: slot = 5; if (view) { x = 232; y = 296; } else { x = 490; y = 345; } break;
+            case A_LIGHT_L: if (!view) { slot = 6; obj = "lightLeftHitbox"; } break;
+            case A_LIGHT_R: if (!view) { slot = 6; obj = "lightRightHitbox"; } break;
+            case A_MUSICBOX: if (view == 11) { slot = 7; x = 233; y = 595; } break;
+            case A_MUTE: { Obj *m = find_obj("mute call"); if (m && !m->hidden) { slot = 4; obj = "mute call"; } break; }
+            }
+            if (slot < 0 || (obj && !obj_screen_pos(obj, &x, &y))) continue;
+            Touch *t = &G.in.t[slot]; if (t->down) t->ended = 1; t->down = 1; t->isnew = 1; t->x = x; t->y = y; t->owner = owner;
+        } else if (released & bindMask[k]) {
+            for (int sl = 4; sl < MAXTOUCH; sl++) { Touch *t = &G.in.t[sl]; if (t->down && t->owner == owner) { t->down = 0; t->ended = 1; t->owner = 0; } }
+        }
+    }
     for (unsigned i = 0; i < sizeof vbtn / sizeof vbtn[0]; i++) {
         VBtn *v = &vbtn[i]; Touch *t = &G.in.t[v->slot];
         if (pressed & v->mask) {
@@ -244,6 +265,25 @@ static void read_input(unsigned *prevButtons) {
     }
     // taps (non-hold buttons) are released on the next frame
     *prevButtons = b;
+}
+
+// pause menu: pad and touch go to the menu, the game does not tick
+static unsigned ui_bits(unsigned b) {
+    unsigned u = 0;
+    if (b & SCE_CTRL_UP) u |= UB_UP; if (b & SCE_CTRL_DOWN) u |= UB_DOWN; if (b & SCE_CTRL_LEFT) u |= UB_LEFT; if (b & SCE_CTRL_RIGHT) u |= UB_RIGHT;
+    if (b & SCE_CTRL_CROSS) u |= UB_CROSS; if (b & SCE_CTRL_CIRCLE) u |= UB_CIRCLE; if (b & SCE_CTRL_SQUARE) u |= UB_SQUARE; if (b & SCE_CTRL_TRIANGLE) u |= UB_TRIANGLE;
+    if (b & (SCE_CTRL_LTRIGGER | SCE_CTRL_L1)) u |= UB_L; if (b & (SCE_CTRL_RTRIGGER | SCE_CTRL_R1)) u |= UB_R; if (b & SCE_CTRL_START) u |= UB_START; if (b & SCE_CTRL_SELECT) u |= UB_SELECT;
+    return u;
+}
+static int pause_input(unsigned *prevButtons) {
+    SceCtrlData pad; memset(&pad, 0, sizeof pad); sceCtrlPeekBufferPositive(0, &pad, 1);
+    unsigned b = pad.buttons; static int stickWas;
+    int st = pad.ly < 50 ? SCE_CTRL_UP : pad.ly > 205 ? SCE_CTRL_DOWN : pad.lx < 50 ? SCE_CTRL_LEFT : pad.lx > 205 ? SCE_CTRL_RIGHT : 0; // stick moves one step per push
+    unsigned pressed = b & ~*prevButtons; if (st && st != stickWas) pressed |= st; stickWas = st; *prevButtons = b;
+    SceTouchData td; memset(&td, 0, sizeof td); sceTouchPeek(SCE_TOUCH_PORT_FRONT, &td, 1);
+    static int wasTouch; int tap = 0, tx = 0, ty = 0;
+    if (td.reportNum > 0) { if (!wasTouch) { tap = 1; set_xf(0); tx = (int)((td.report[0].x / 2.0f - OX) / SX); ty = (int)((td.report[0].y / 2.0f - OY) / S); } wasTouch = 1; } else wasTouch = 0;
+    return ui_update(ui_bits(pressed), tap, tx, ty);
 }
 
 // shown when no game data is installed
@@ -283,6 +323,7 @@ int main(void) {
     snd_init(); snd_preload_all();
     SceUID ath = sceKernelCreateThread("fp2_audio", audio_thread, 0x10000100 - 10, 256 * 1024, 0, SCE_KERNEL_CPU_MASK_USER_1, NULL);
     if (ath >= 0) sceKernelStartThread(ath, 0, NULL); else logf_("audio thread error %x", ath);
+    ui_load();
     frame_start(0);
     unsigned prevButtons = 0; double acc = 0, tacc = 0; uint64_t last = sceKernelGetProcessTimeWide(), perfT0 = last;
     const double step = 1000000.0 / (G.fps > 0 ? G.fps : 60);
@@ -290,6 +331,13 @@ int main(void) {
         sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND);
         uint64_t now = sceKernelGetProcessTimeWide(); acc += (double)(now - last); last = now;
         if (acc > step * 4) acc = step * 4;
+        if (ui_is_open()) {
+            int r = pause_input(&prevButtons);
+            if (r == UI_EXIT) { snd_global_pause(0); sceKernelExitProcess(0); return 0; }
+            if (r == UI_TITLE) { G.quit = 3; G.quitParam = 1; }
+            if (!ui_is_open()) { snd_global_pause(0); acc = 0; }
+            if (ui_is_open() || r == UI_RESUME) { frame_draw(); continue; }
+        }
         int n = 0;
         while (acc >= step * 0.98 || n == 0) {
             read_input(&prevButtons);

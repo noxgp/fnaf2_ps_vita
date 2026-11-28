@@ -15,20 +15,26 @@ It is not an emulator or a transpiler. It is a Clickteam Fusion runtime written 
 
 ## Controls
 
-| Where | Button | Action |
-|---|---|---|
-| Office | ← / → | Look left / right |
-| Office | □ / ○ | Left / right vent light |
-| Office | ✕ | Hallway flashlight |
-| Office | L | Freddy mask |
-| Office | R | Open / close the camera monitor |
-| Cameras | arrows | Switch cameras |
-| Cameras | ✕ | Camera flashlight |
-| Cameras | △ | Wind the music box (Prize Corner) |
-| Minigames | arrows / left stick | Move |
-| Anywhere | Select / Start | Mute button |
+Press **Start** to pause. In the pause menu, **Controls** lets you pick a layout:
 
-Everything else works with the touch screen, like on Android.
+- **Contextual** (default): □ turns on the light on the side you face (left vent, right vent, or the hallway flashlight in the middle).
+- **Classic**: □ / ○ are the left / right vent lights.
+- **Custom**: give L, R, ✕, ○, □ and △ any action. Use ← / → on a button to change it.
+
+| Where | Contextual | Classic | Action |
+|---|---|---|---|
+| Office | ← / → | ← / → | Look left / right |
+| Office | □ | □ / ○ | Vent lights (Contextual: the side you face) |
+| Office / Cameras | ✕ | ✕ | Flashlight |
+| Office | L | L | Freddy mask |
+| Office / Cameras | R | R | Open / close the camera monitor |
+| Cameras | arrows | arrows | Switch cameras |
+| Cameras (Prize Corner) | △ | △ | Wind the music box |
+| During the call | ○ or Select | Select | Mute call |
+| Minigames | arrows / left stick | arrows / left stick | Move |
+| Anywhere | Start | Start | Pause menu |
+
+The pause menu can also hide the touchscreen flashlight frame (the touch area keeps working), return to the title screen or exit the game. Everything else works with the touch screen, like on Android.
 
 ## Installation
 
@@ -67,6 +73,11 @@ The generated `game` folder contains the game's files. Keep it for yourself and 
 - Custom Night: the animatronic names and levels are shown on the right portraits
 - Survival Kit / unlock descriptions match the selected item
 - Office: holding the flashlight button no longer stops the arrow buttons from turning the view
+- Pause menu (Start): Resume, Controls, touchscreen flashlight frame, Return to title, Exit game
+- Control layouts: Contextual (default), Classic and Custom, saved to `ux0:data/fnaf2/save/vita_settings.ini`
+- Option to hide the touchscreen flashlight frame
+- Mute call moved from Select + Start to Select (and ○ in the Contextual layout)
+- New LiveArea artwork
 - Forced subtitles (newspaper, "It's Me", ending screens) no longer show a second copy in the top-right corner, and the text is drawn in front of its background
 
 **v1.0.2**

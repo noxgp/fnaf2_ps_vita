@@ -109,6 +109,8 @@ void snd_stop_all(void) { pthread_mutex_lock(&mu); for (int i = 0; i < NCH; i++)
 void snd_stop_sample(int h) { pthread_mutex_lock(&mu); for (int i = 0; i < NCH; i++) if (ch[i].active && ch[i].handle == h) chan_close(&ch[i]); pthread_mutex_unlock(&mu); }
 void snd_set_vol(int n, int v) { if (n < 0 || n >= NCH) return; if (v < 0) v = 0; if (v > 100) v = 100; vol[n] = v / 100.f; }
 void snd_set_main(int v) { if (v < 0) v = 0; if (v > 100) v = 100; mainvol = v / 100.f; }
+static volatile int gpause;
+void snd_global_pause(int p) { gpause = p; } // pause menu: the mixer outputs silence and nothing advances
 void snd_pause_all(int p) { for (int i = 0; i < NCH; i++) if (ch[i].active) ch[i].paused = p; }
 int snd_chan_playing(int n) { return n >= 0 && n < NCH && ch[n].active && !ch[n].paused; }
 int snd_chan_paused(int n) { return n >= 0 && n < NCH && ch[n].active && ch[n].paused; }
@@ -117,6 +119,7 @@ int snd_chan_pos(int n) { if (n < 0 || n >= NCH || !ch[n].active || !ch[n].rate)
 const char *snd_chan_name(int n) { if (n < 0 || n >= NCH || !ch[n].active || !G.sndname[ch[n].handle]) return ""; return G.sndname[ch[n].handle]; }
 void snd_mix(int16_t *out, int frames) {
     static int32_t acc[2 * 2048]; if (frames > 2048) frames = 2048;
+    if (gpause) { memset(out, 0, sizeof(int16_t) * 2 * frames); return; }
     memset(acc, 0, sizeof(int32_t) * 2 * frames);
     pthread_mutex_lock(&mu);
     for (int k = 0; k < NCH; k++) {
