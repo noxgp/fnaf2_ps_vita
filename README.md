@@ -62,6 +62,12 @@ The generated `game` folder contains the game's files. Keep it for yourself and 
 
 ## Changelog
 
+**v1.0.3**
+- Call subtitles no longer freeze after about 48 seconds (the sound position overflowed on the Vita)
+- Custom Night: the animatronic names and levels are shown on the right portraits
+- Survival Kit / unlock descriptions match the selected item
+- Office: holding the flashlight button no longer stops the arrow buttons from turning the view
+
 **v1.0.2**
 - Options > Display Mode: the 4:3 setting now keeps the original aspect ratio with black borders.
 - Options > Vibrations: rumble on DualShock controllers on PlayStation TV (the handheld Vita has no vibration motor).

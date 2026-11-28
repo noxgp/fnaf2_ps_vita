@@ -166,8 +166,8 @@ static VBtn vbtn[] = {
     {SCE_CTRL_TRIANGLE, 233, 595, 7, NULL, 3},                 // wind the music box (cam 11, hold)
     {SCE_CTRL_CROSS, 490, 345, 5, NULL, 1},                    // flashlight down the hall (hold)
     {SCE_CTRL_CROSS, 232, 296, 5, NULL, 2},                    // flashlight on the camera (hold)
-    {SCE_CTRL_LEFT, 40, 640, 5, NULL, 1},                      // look left (hold)
-    {SCE_CTRL_RIGHT, 984, 640, 5, NULL, 1},                    // look right (hold)
+    {SCE_CTRL_LEFT, 40, 640, 7, NULL, 1},                      // look left (hold; own slot so the flashlight can be held at the same time)
+    {SCE_CTRL_RIGHT, 984, 640, 7, NULL, 1},                    // look right (hold)
     {SCE_CTRL_SQUARE, 0, 0, 6, "lightLeftHitbox", 1},          // left vent light (hold)
     {SCE_CTRL_CIRCLE, 0, 0, 6, "lightRightHitbox", 1},         // right vent light (hold)
 };

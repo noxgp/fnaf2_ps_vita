@@ -580,7 +580,7 @@ static void exec_act(Evt *a) {
         case 81: case 82: if (o->type == 7) { Val v = eval_param(&a->p[0]); double s = n == 81 ? 1 : -1;
             if (o->cv.t == 0 && v.t == 0) set_counter(o, VI(o->cv.i + (int)s * v.i)); else set_counter(o, VD(vd(&o->cv) + s * vd(&v))); } return;
         case 83: if (o->type == 3) { o->tcolor = a->p[0].a; o->tdirty = 1; } else if (o->type == 7) o->cmin = eval_int(&a->p[0]); return;
-        case 84: if (o->type == 7) { o->cmax = eval_int(&a->p[0]); set_counter(o, o->cv); } else if (o->type == 3) { int k = eval_int(&a->p[0]); if (k >= 0 && k < o->oi->tn) { o->tpara = k; set_text(o, o->oi->texts[k].text); } } return;
+        case 84: if (o->type == 7) { o->cmax = eval_int(&a->p[0]); set_counter(o, o->cv); } else if (o->type == 3) { int k = eval_int(&a->p[0]); if (a->p[0].code != 31) k--; /* ACT_STRSET: expressions are 1-based */ if (k >= 0 && k < o->oi->tn) { o->tpara = k; set_text(o, o->oi->texts[k].text); } } return;
         case 85: if (o->type == 2) { Val v = eval_param(&a->p[0]); o->sx = o->sy = (float)vd(&v); } return;
         case 86: if (o->type == 2) { Val v = eval_param(&a->p[0]); o->sx = (float)vd(&v); } return;
         case 87: if (o->type == 2) { Val v = eval_param(&a->p[0]); o->sy = (float)vd(&v); } return;

@@ -8,7 +8,7 @@
 #include "stb_vorbis.c"
 #define NCH 48
 typedef struct Snd { uint8_t *data; int size, kind, tried; const uint8_t *pcm; int pcmbytes, rate, ch, bits, tag, align; } Snd;
-typedef struct Chan { int active, handle, loops, paused, kind; Snd *s; stb_vorbis *v; drmp3 mp3; int mp3ok; int pos; long played; int rate, ch;
+typedef struct Chan { int active, handle, loops, paused, kind; Snd *s; stb_vorbis *v; drmp3 mp3; int mp3ok; int pos; int64_t played; int rate, ch;
     int16_t buf[4096]; int bn; double bp; } Chan;
 static Snd *snds; static Chan ch[NCH]; static float vol[NCH], mainvol = 1; static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 void snd_init(void) { snds = pa(sizeof(Snd) * (G.nsnd + 1)); for (int i = 0; i < NCH; i++) vol[i] = 1; }
@@ -113,7 +113,7 @@ void snd_pause_all(int p) { for (int i = 0; i < NCH; i++) if (ch[i].active) ch[i
 int snd_chan_playing(int n) { return n >= 0 && n < NCH && ch[n].active && !ch[n].paused; }
 int snd_chan_paused(int n) { return n >= 0 && n < NCH && ch[n].active && ch[n].paused; }
 int snd_sample_playing(int h) { for (int i = 0; i < NCH; i++) if (ch[i].active && ch[i].handle == h) return 1; return 0; }
-int snd_chan_pos(int n) { if (n < 0 || n >= NCH || !ch[n].active || !ch[n].rate) return 0; return (int)(ch[n].played * 1000 / ch[n].rate); }
+int snd_chan_pos(int n) { if (n < 0 || n >= NCH || !ch[n].active || !ch[n].rate) return 0; return (int)(ch[n].played * 1000 / ch[n].rate); } // 64-bit: on the Vita long is 32-bit and played*1000 overflowed after ~48 s
 const char *snd_chan_name(int n) { if (n < 0 || n >= NCH || !ch[n].active || !G.sndname[ch[n].handle]) return ""; return G.sndname[ch[n].handle]; }
 void snd_mix(int16_t *out, int frames) {
     static int32_t acc[2 * 2048]; if (frames > 2048) frames = 2048;
@@ -128,7 +128,7 @@ void snd_mix(int16_t *out, int frames) {
                 c->bn = chan_decode(c, c->buf, 2048);
                 if (c->bn <= 0) {
                     c->bn = 0;
-                    if (c->loops == 0 || --c->loops > 0) { long pl = c->played; if (!chan_open(c)) { chan_close(c); break; } c->played = 0; (void)pl; c->bn = chan_decode(c, c->buf, 2048); if (c->bn <= 0) { chan_close(c); break; } }
+                    if (c->loops == 0 || --c->loops > 0) { int64_t pl = c->played; if (!chan_open(c)) { chan_close(c); break; } c->played = 0; (void)pl; c->bn = chan_decode(c, c->buf, 2048); if (c->bn <= 0) { chan_close(c); break; } }
                     else { chan_close(c); break; }
                 }
             }

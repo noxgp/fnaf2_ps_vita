@@ -176,7 +176,7 @@ Obj *obj_create(int oih, int x, int y, int layer, int hidden, int lohandle) {
     o->idx = idx; o->fixed = ((++G.createCount) << 16) | (unsigned)idx; o->oi = oi; o->type = oi->type;
     o->x = x; o->y = y; o->layer = layer < 0 ? 0 : layer >= G.nlayer ? (G.nlayer ? G.nlayer - 1 : 0) : layer;
     o->next = -1; o->nextsel = -1; o->hidden = hidden || !(oi->flags2 & 8); o->z = ++G.zmax;
-    if (oi->first < 0) oi->first = idx; else { int k = oi->first; while (G.obj[k]->next >= 0) k = G.obj[k]->next; G.obj[k]->next = idx; }
+    o->next = oi->first; oi->first = idx; // like CRun.oi_Insert: new instances go to the head of the object list
     oi->nobj++;
     o->animForced = o->dirForced = o->frameForced = o->speedForced = -1; o->sx = o->sy = 1;
     o->effect = oi->ink & 0xFFFF; o->effparam = oi->inkparam;
@@ -329,7 +329,7 @@ static int zcmp(const void *a, const void *b) {
 }
 // Credit on the title screen, top-right corner: "Ported to PS Vita by Nox" and the update below it,
 // same font, size and colour as the copyright line
-#define CREDIT_UPDATE "Update 2 (v1.0.2)"
+#define CREDIT_UPDATE "Update 3 (v1.0.3)"
 static unsigned obj_tint(Obj *o, int *blend);
 static void draw_credit(void) {
     static const char *lines[2] = {"Ported to PS Vita by Nox", CREDIT_UPDATE};
