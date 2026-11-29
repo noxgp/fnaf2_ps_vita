@@ -479,7 +479,7 @@ static int read_pos(Pos *ps, int *x, int *y, int *layer, int *dir) {
     if (ps->flags & 4) *dir = o->dir; else if (!(ps->flags & 8)) *dir = get_dir(ps->dir);
     return 1;
 }
-static void set_text(Obj *o, const char *s) { if (o->text && !strcmp(o->text, s)) return; free(o->text); o->text = strdup(s); o->tdirty = 1; }
+static void set_text(Obj *o, const char *s) { if (o->text && !strcmp(o->text, s)) return; static int stamp; o->tstamp = ++stamp; free(o->text); o->text = strdup(s); o->tdirty = 1; }
 static void set_counter(Obj *o, Val v) {
     double d = vd(&v); if (d < o->cmin) d = o->cmin; if (d > o->cmax) d = o->cmax;
     if (v.t == 1) o->cv = VD(d); else o->cv = VI((int)d);

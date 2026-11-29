@@ -51,7 +51,7 @@ typedef struct Obj {
     int anim, animForced, dir, dirForced, frame, frameForced, speedForced, animCounter, repeats, animDone, image;
     float sx, sy, angle; int effect, effparam;
     int nval; Val *val; char *str[10]; unsigned vflags;
-    int tpara, tcolor, tdirty, tw, th; char *text; struct Tex *ttex;
+    int tpara, tcolor, tdirty, tw, th, tstamp; char *text; struct Tex *ttex; // tstamp: when the text last changed
     Val cv; double cmin, cmax;
     int flash, flashcpt, w, h;
     void *ext;

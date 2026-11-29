@@ -224,7 +224,11 @@ static void read_input(unsigned *prevButtons) {
           if (!t->down) t->isnew = 1; t->down = 1; int rad = 64; if (G.ngv > 19 && G.gv[19].t != 2) { int js = vi(&G.gv[19]); if (js >= 40 && js <= 200) rad = 64 * js / 100; } // follows Options > Joystick Size (100 = default)
           t->x = cx + dx * rad; t->y = cy + dy * rad; t->owner = 98; vjOn = 1;
       } else if (vjOn) { vjOn = 0; if (t->down && t->owner == 98) { t->down = 0; t->ended = 1; t->owner = 0; } }
-      if (G.fi != 3) { // menus: the arrows move a highlight, Cross taps it, Circle taps Back
+      if (G.fi != 3 && !vjOn && G.fw > G.w) { // wide scenes outside the office (the dream where you are Freddy): hold left / right to look around, like touching the screen edges
+          Touch *lt = &G.in.t[7]; int dir = (b & SCE_CTRL_LEFT) ? -1 : (b & SCE_CTRL_RIGHT) ? 1 : 0;
+          if (dir) { if (!lt->down) lt->isnew = 1; lt->down = 1; lt->x = dir < 0 ? 40 : 984; lt->y = 384; lt->owner = 96; }
+          else if (lt->down && lt->owner == 96) { lt->down = 0; lt->ended = 1; lt->owner = 0; } }
+      if (G.fi != 3) { // menus: the arrows move the game's cursor, Cross taps it, Circle taps Back
           static int navTap; Touch *nt = &G.in.t[4];
           if (navTap > 0 && --navTap == 0 && nt->down && nt->owner == 97) { nt->down = 0; nt->ended = 1; nt->owner = 0; }
           int tx, ty; if (!vjOn && !nt->down && nav_update(ui_bits(pressed), &tx, &ty)) { nt->down = 1; nt->isnew = 1; nt->x = tx; nt->y = ty; nt->owner = 97; navTap = 3; }

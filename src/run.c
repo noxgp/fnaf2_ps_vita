@@ -261,6 +261,7 @@ void frame_start(int idx) {
     if (!(G.newflags & 1)) snd_stop_all();
     for (int i = 0; i < G.nlo; i++) {
         LO *l = &G.lo[i]; OI *oi = oi_get(l->oi); if (!oi || oi->type < 2 || l->ptype != 0) continue;
+        if (oi->name && !strcmp(oi->name, "olivier_Anima.Active") && !(oi->flags2 & 8)) continue; // Custom Night: the hidden editor copy would get its own portrait, name, level and arrows on top of Freddy's slot
         if (oi->flags2 & 8) { if (oi->oeflags & 0x20000) continue; obj_create(l->oi, l->x, l->y, l->layer, 0, l->handle); }
         else if (oi->type != 4) obj_create(l->oi, l->x, l->y, l->layer, 1, l->handle);
     }
