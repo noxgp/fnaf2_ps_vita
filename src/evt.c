@@ -404,7 +404,7 @@ static int eval_cond(Evt *c, Obj *to, int first) {
             else { Qual *q = qual(p->s[0]); int f = 0; if (q) for (int k = 0; k < q->n; k++) if (q->oi[k]->handle == curClickOi) f = 1; if (!f) return 0; }
             evt_force_one(p->s[0], (uint16_t)p->s[1], curClickObj); return 1; }
         case -4: { Evt tmp = *c; tmp.oil = c->p[0].s[0]; tmp.oi = (uint16_t)c->p[0].s[1]; return filter(&tmp, F_MOUSE, NULL, 0); }
-        case -2: case -1: return neg; // keyboard keys: not available
+        case -2: case -1: { int k = c->np ? (c->p[0].a & 255) : 0, r = n == -2 ? G.in.keys[k] != 0 : G.in.keysNew[k] != 0; return neg ? !r : r; } // key held / just pressed (the Vita maps the D-pad to W/A/S/D)
         default: return 0;
     }
     else if (ty == -2) switch (n) {

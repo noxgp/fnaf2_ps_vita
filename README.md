@@ -73,6 +73,7 @@ The generated `game` folder contains the game's files. Keep it for yourself and 
 - Call subtitles no longer freeze after about 48 seconds (the sound position overflowed on the Vita)
 - Custom Night: the animatronic names and levels are shown on the right portraits, Withered Freddy's level no longer shows two numbers on top of each other, and both arrows change the right animatronic
 - The dream scene where you are Freddy: ← / → look around
+- Minigames (SAVE THEM and the others): the touch joystick has its proper size again and the D-pad / left stick moves you (the joystick was sized from the screen size in inches, which the port reported wrongly, so it was only 2 pixels big)
 - Survival Kit / unlock descriptions match the selected item
 - Office: holding the flashlight button no longer stops the arrow buttons from turning the view
 - Pause menu (Start): Resume, Controls, touchscreen flashlight frame, Return to title, Exit game

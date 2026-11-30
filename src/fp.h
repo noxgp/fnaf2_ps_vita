@@ -68,7 +68,7 @@ typedef struct FontDef { int height, weight, italic; char name[40]; } FontDef;
 #define MAXOBJ 1200
 #define MAXTOUCH 8
 typedef struct Touch { int down, x, y, isnew, ended, owner; } Touch;
-typedef struct Input { Touch t[MAXTOUCH]; unsigned buttons, pressed; int quit; } Input;
+typedef struct Input { Touch t[MAXTOUCH]; unsigned buttons, pressed; int quit; uint8_t keys[256], keysNew[256]; } Input; // keys: held PC keys (the minigames read W/A/S/D)
 
 typedef struct Game {
     FILE *f, *pak; char datadir[256], savedir[256];

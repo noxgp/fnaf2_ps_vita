@@ -236,8 +236,10 @@ Val ext_exp(Obj *o, int num) {
         if (num == 2 || num == 3 || num == 6 || num == 7) { Val v = exp_arg(); int i = vi(&v); if (i < 0 || i >= MAXTOUCH) return VI(-1); return VI((num & 1) ? G.in.t[i].y + G.winy : G.in.t[i].x + G.winx); }
         return VI(-1);
     case XK_ANDROIDPLUS:
-        if (num == 4 || num == 37) return VI(G.w);
-        if (num == 5 || num == 38) return VI(G.h);
+        if (num == 4) return VD(960 / 220.53); // screen size in inches (pixels / dpi), like AndroidPlus: the Vita's 5" 960x544 screen; the minigame joystick is sized from it
+        if (num == 5) return VD(544 / 220.53);
+        if (num == 37) return VI(G.w);
+        if (num == 38) return VI(G.h);
         if (num == 10) { Val k = exp_arg(); prefs_init(); return VS(ta_dup(ini_get(&prefs, "prefs", vs(&k)))); }
         if (num == 11) { Val k = exp_arg(); prefs_init(); return VI(atoi(ini_get(&prefs, "prefs", vs(&k)))); }
         return VI(0);

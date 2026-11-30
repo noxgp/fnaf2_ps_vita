@@ -217,12 +217,14 @@ static void read_input(unsigned *prevButtons) {
         for (int s2 = 0; s2 < 4; s2++) tid[s2] = -1;
         ui_open(); snd_global_pause(1); *prevButtons = b; return; }
     int view = cam_view();
-    // minigames: the arrows hold the on-screen joystick (vjoy_dpad) in the pressed direction
+    // minigames read the PC keys W/A/S/D: the D-pad / left stick holds them (more reliable than steering the touch joystick)
+    { static const struct { unsigned bit; uint8_t key; } km[4] = {{SCE_CTRL_LEFT, 65}, {SCE_CTRL_RIGHT, 68}, {SCE_CTRL_UP, 87}, {SCE_CTRL_DOWN, 83}};
+      for (int k = 0; k < 4; k++) { int on = G.fi != 3 && (b & km[k].bit); G.in.keysNew[km[k].key] = on && !G.in.keys[km[k].key]; G.in.keys[km[k].key] = on; } }
     { static int vjOn; Touch *t = &G.in.t[5]; int cx, cy; Obj *vj = find_obj("vjoy_dpad");
       int dx = ((b & SCE_CTRL_RIGHT) ? 1 : 0) - ((b & SCE_CTRL_LEFT) ? 1 : 0), dy = ((b & SCE_CTRL_DOWN) ? 1 : 0) - ((b & SCE_CTRL_UP) ? 1 : 0);
       if (G.fi != 3 && vj && !vj->hidden && (dx || dy) && obj_screen_pos("vjoy_dpad", &cx, &cy)) {
-          if (!t->down) t->isnew = 1; t->down = 1; int rad = 64; if (G.ngv > 19 && G.gv[19].t != 2) { int js = vi(&G.gv[19]); if (js >= 40 && js <= 200) rad = 64 * js / 100; } // follows Options > Joystick Size (100 = default)
-          t->x = cx + dx * rad; t->y = cy + dy * rad; t->owner = 98; vjOn = 1;
+          if (!t->down) { t->isnew = 1; t->down = 1; t->x = cx; t->y = cy; t->owner = 98; vjOn = 1; } else { int rad = 64; if (G.ngv > 19 && G.gv[19].t != 2) { int js = vi(&G.gv[19]); if (js >= 40 && js <= 200) rad = 64 * js / 100; } // follows Options > Joystick Size (100 = default)
+          t->x = cx + dx * rad; t->y = cy + dy * rad; t->owner = 98; vjOn = 1; } // the first frame touches the joystick itself, then it is pushed
       } else if (vjOn) { vjOn = 0; if (t->down && t->owner == 98) { t->down = 0; t->ended = 1; t->owner = 0; } }
       if (G.fi != 3 && !vjOn && G.fw > G.w) { // wide scenes outside the office (the dream where you are Freddy): hold left / right to look around, like touching the screen edges
           Touch *lt = &G.in.t[7]; int dir = (b & SCE_CTRL_LEFT) ? -1 : (b & SCE_CTRL_RIGHT) ? 1 : 0;
