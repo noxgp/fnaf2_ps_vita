@@ -35,7 +35,7 @@ Press **Start** to pause. In the pause menu, **Controls** lets you pick a layout
 | Menus (title, Options, Custom Night, Unlocks) | arrows / ✕ / ○ | arrows / ✕ / ○ | Move the game's >> cursor / select / back |
 | Anywhere | Start | Start | Pause menu |
 
-The pause menu can also hide the touchscreen flashlight frame (the touch area keeps working), return to the title screen or exit the game. Everything else works with the touch screen, like on Android.
+The same settings are also in the game's own **Options** screen under **Vita Options** (Control Layout, Flashlight Frame and Button Mapping), laid out like the other options. The pause menu can also hide the touchscreen flashlight frame (the touch area keeps working), return to the title screen or exit the game. Everything else works with the touch screen, like on Android.
 
 ## Installation
 
@@ -77,6 +77,8 @@ The generated `game` folder contains the game's files. Keep it for yourself and 
 - Survival Kit / unlock descriptions match the selected item
 - Office: holding the flashlight button no longer stops the arrow buttons from turning the view
 - Pause menu (Start): Resume, Controls, touchscreen flashlight frame, Return to title, Exit game
+- **Vita Options** in the game's Options screen: Control Layout, Flashlight Frame and Button Mapping, in the same style as the other options
+- Menus: moving the cursor with the buttons plays the game's blip; the cursor reaches Unlocks, and up / down follow the columns on the Options screen
 - Control layouts: Contextual (default), Classic and Custom, saved to `ux0:data/fnaf2/save/vita_settings.ini`
 - Option to hide the touchscreen flashlight frame
 - Mute call moved from Select + Start to Select (and ○ in the Contextual layout)
@@ -145,6 +147,7 @@ make                         # ./fp2 <datadir> [commands]: headless Linux test b
 | stb_truetype, stb_vorbis, stb_image | Fonts, OGG audio, images | Public domain / MIT |
 | dr_mp3 | MP3 audio | Public domain / MIT-0 |
 | DejaVu Sans | Font | Free license, see `third/dejavu/LICENSE` |
+| Share Tech Mono | Font for the Vita Options values | SIL Open Font License 1.1, see `third/sharetechmono/OFL.txt` |
 
 ## Credits
 

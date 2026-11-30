@@ -1,5 +1,6 @@
 // headless software backend used for testing on Linux: renders into an RGBA buffer, dumps PNG screenshots
 #include "fp.h"
+#include "ui.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 struct Tex { int w, h; uint8_t *px; };
@@ -23,10 +24,11 @@ void plat_tex_free(struct Tex *t) { if (t) { free(t->px); free(t); } }
 void plat_begin(int off) { (void)off; if (!fb) { FW = G.w; FH = G.h; fb = malloc((size_t)FW * FH * 4); } }
 void plat_present(void) {}
 void plat_vibrate(int ms) { (void)ms; }
+void plat_brighten(int level) { int k = level == 1 ? 14 : 28; for (int i = 0; i < FW * FH; i++) { uint8_t *d = fb + i * 4; for (int c = 0; c < 3; c++) { int v = d[c] + k * (255 - d[c]) / 128; d[c] = v > 255 ? 255 : v; } } } // lifts the dark parts more than the bright ones
 void plat_clear(unsigned rgb) { for (int i = 0; i < FW * FH; i++) { fb[i * 4] = rgb >> 16; fb[i * 4 + 1] = rgb >> 8; fb[i * 4 + 2] = rgb; fb[i * 4 + 3] = 255; } }
 void plat_rect(float x, float y, float w, float h, unsigned rgba) {
     int x0 = (int)x, y0 = (int)y, x1 = (int)(x + w), y1 = (int)(y + h); if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > FW) x1 = FW; if (y1 > FH) y1 = FH;
-    for (int yy = y0; yy < y1; yy++) for (int xx = x0; xx < x1; xx++) { uint8_t *d = fb + (yy * FW + xx) * 4; d[0] = rgba >> 24; d[1] = rgba >> 16; d[2] = rgba >> 8; }
+    int a = rgba & 255; for (int yy = y0; yy < y1; yy++) for (int xx = x0; xx < x1; xx++) { uint8_t *d = fb + (yy * FW + xx) * 4; d[0] = (d[0] * (255 - a) + (rgba >> 24) * a) / 255; d[1] = (d[1] * (255 - a) + ((rgba >> 16) & 255) * a) / 255; d[2] = (d[2] * (255 - a) + ((rgba >> 8) & 255) * a) / 255; }
 }
 void plat_quad(struct Tex *t, float u0, float v0, float u1, float v1, const float *xy, unsigned rgba, int blend) {
     float ax = xy[2] - xy[0], ay = xy[3] - xy[1], bx = xy[6] - xy[0], by = xy[7] - xy[1], det = ax * by - ay * bx;
@@ -64,18 +66,39 @@ int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: fp2 datadir [cmds: t N | f N | d x y | u | c x y | s file.png | o]\n"); return 1; }
     G.rng = 12345; if (getenv("FP_CACHE_MB")) cache_set_budget(atol(getenv("FP_CACHE_MB")) << 20); { extern int fp_trace; fp_trace = getenv("FPTRACE") != NULL; }
     if (app_load(argv[1])) return 2;
-    char p[400]; snprintf(p, sizeof p, "%s/font.ttf", argv[1]); font_init(p); snd_init();
-    frame_start(0);
+    char p[400]; snprintf(p, sizeof p, "%s/font.ttf", argv[1]); font_init(p); snprintf(p, sizeof p, "%s/font_mono.ttf", argv[1]); if (font_init_alt(p)) font_init_alt("vpk/data/font_mono.ttf"); snd_init();
+    ui_load(); frame_start(0);
     for (int i = 2; i < argc; i++) {
         const char *c = argv[i];
         if (!strcmp(c, "t") && i + 1 < argc) tick(atoi(argv[++i]));
         else if (!strcmp(c, "f") && i + 1 < argc) frame_start(atoi(argv[++i]));
         else if (!strcmp(c, "d") && i + 2 < argc) { G.in.t[0].down = 1; G.in.t[0].isnew = 1; G.in.t[0].x = atoi(argv[i + 1]); G.in.t[0].y = atoi(argv[i + 2]); i += 2; }
+        else if (!strcmp(c, "L")) { printf("gv16-24:"); for (int k = 8; k < 25 && k < G.ngv; k++) printf(" %d:%.3f", k, G.gv[k].t == 2 ? -999.0 : vd(&G.gv[k])); printf("\n"); for (int k = 0; k < G.nlayer; k++) printf("layer %d opt %x xc %.2f yc %.2f\n", k, G.layer[k].opt, G.layer[k].xc, G.layer[k].yc); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi && o->type == 2 && o->nval > 0) { int l, t, r, b; obj_rect(o, &l, &t, &r, &b); if (o->oi->handle == 195 || o->oi->handle == 196 || o->oi->handle == 197) printf("oi%d L%d %s fl=%x v0=%d rect %d,%d-%d,%d\n", o->oi->handle, o->layer, o->hidden ? "hid" : "vis", o->vflags, vi(&o->val[0]), l, t, r, b); } } }
+        else if (!strcmp(c, "Q")) { for (int g = 0; g < G.ng; g++) for (int k = 0; k < G.g[g].na; k++) { Evt *a = &G.g[g].a[k]; if (a->num == 1 && a->type >= 2 && a->np >= 1 && a->p[0].code == 16) { Pos *ps = a->p[0].ptr; printf("G%d setpos oi%d parent %d oil %d (%d,%d) fl %x layer %d\n", g, a->oi, ps->parent, ps->oil, ps->x, ps->y, ps->flags, ps->layer); } } }
         else if (!strcmp(c, "m") && i + 2 < argc) { G.in.t[0].x = atoi(argv[i + 1]); G.in.t[0].y = atoi(argv[i + 2]); i += 2; }
         else if (!strcmp(c, "D") && i + 3 < argc) { int s = atoi(argv[i + 1]); G.in.t[s].down = 1; G.in.t[s].isnew = 1; G.in.t[s].x = atoi(argv[i + 2]); G.in.t[s].y = atoi(argv[i + 3]); i += 3; }
         else if (!strcmp(c, "U") && i + 1 < argc) { int s = atoi(argv[++i]); G.in.t[s].down = 0; G.in.t[s].ended = 1; }
         else if (!strcmp(c, "P") && i + 3 < argc) { int h = atoi(argv[i + 1]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi && o->oi->handle == h) { o->x = atoi(argv[i + 2]); o->y = atoi(argv[i + 3]); } } i += 3; }
-        else if (!strcmp(c, "K") && i + 1 < argc) { int h = atoi(argv[++i]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h) { o->x = 0; o->y = 0; o->hidden = 0; Evt fa; memset(&fa, 0, sizeof fa); ext_act(o, &fa, 1); } } }
+        else if (!strcmp(c, "K") && i + 1 < argc) { int h = atoi(argv[++i]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h) { o->x = G.winx; o->y = G.winy; o->hidden = 0; Evt fa; memset(&fa, 0, sizeof fa); ext_act(o, &fa, 1); } } }
+        else if (!strcmp(c, "G") && i + 2 < argc) { int ix = atoi(argv[i + 1]), v = atoi(argv[i + 2]); if (ix < G.ngv) G.gv[ix] = VI(v); i += 2; }
+        else if (!strcmp(c, "T") && i + 2 < argc) { int h = atoi(argv[i + 1]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h && o->type == 3) { free(o->text); o->text = strdup(argv[i + 2]); o->tdirty = 1; o->hidden = 0; } } i += 2; }
+        else if (!strcmp(c, "X")) { for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->type == 3 && (!o->hidden || getenv("FPALLTXT"))) printf("txt st%d z%.1f #%d oi%d (%d,%d) fl%x font%d h%d box%dx%d \"%s\"\n", o->tstamp, o->z, k, o->oi->handle, (int)o->x, (int)o->y, o->oi->tn ? o->oi->texts[0].flags : -1, o->oi->tn ? o->oi->texts[0].font : -1, o->oi->tn ? G.font[o->oi->texts[0].font & 63].height : -1, o->oi->tcx, o->oi->tcy, o->text ? o->text : "(null)"); } }
+        else if (!strcmp(c, "V") && i + 2 < argc) { int h = atoi(argv[i + 1]), ix = atoi(argv[i + 2]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h && ix < o->nval) printf("val oi%d[%d]=%d loop %d\n", h, ix, vi(&o->val[ix]), G.loop); } i += 2; }
+        else if (!strcmp(c, "E")) { for (int k = 0; k < G.nef; k++) printf("ef %s %d\n", G.ef[k].name, G.ef[k].size); }
+        else if (!strcmp(c, "F") && i + 1 < argc) { const char *n = argv[++i]; for (int k = 0; k < G.nef; k++) if (strstr(G.ef[k].name, n)) { fwrite(G.ef[k].data, 1, G.ef[k].size, stdout); printf("\n--end--\n"); } }
+        else if (!strcmp(c, "Z") && i + 1 < argc) { int h = atoi(argv[++i]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h) printf("z oi%d #%d z%.1f layer %d %s\n", h, k, o->z, o->layer, o->hidden ? "hid" : "vis"); } }
+        else if (!strcmp(c, "M")) { ui_load(); ui_open(); }
+        else if (!strcmp(c, "B") && i + 1 < argc) { int r = ui_update((unsigned)atoi(argv[++i]), 0, 0, 0); if (r) printf("ui result %d\n", r); if (r == UI_TITLE) { G.quit = 3; G.quitParam = 1; } }
+        else if (!strcmp(c, "UT") && i + 2 < argc) { int r = ui_update(0, 1, atoi(argv[i + 1]), atoi(argv[i + 2])); i += 2; if (r) printf("ui result %d\n", r); if (r == UI_TITLE) { G.quit = 3; G.quitParam = 1; } }
+        else if (!strcmp(c, "N") && i + 1 < argc) { int tx, ty; if (nav_update((unsigned)atoi(argv[++i]), &tx, &ty)) { printf("nav tap %d %d\n", tx, ty); Touch *t = &G.in.t[4]; t->down = 1; t->isnew = 1; t->x = tx; t->y = ty; frame_tick(); t->isnew = 0; frame_tick(); t->down = 0; t->ended = 1; frame_tick(); t->ended = 0; } }
+        else if (!strcmp(c, "ND")) { void nav_debug(void); nav_debug(); }
+        else if (!strcmp(c, "LO")) { for (int k = 0; k < G.nlo; k++) { LO *lo = &G.lo[k]; OI *bo = oi_get(lo->oi); if (!bo) continue; printf("lo %d oi%d type %d [%s] (%d,%d) bimage %d\n", k, lo->oi, bo->type, bo->name ? bo->name : "", lo->x, lo->y, bo->bimage); } }
+        else if (!strcmp(c, "SN")) { for (int k = 0; k < G.nsnd; k++) printf("snd %d [%s]\n", k, G.sndname[k] ? G.sndname[k] : ""); }
+        else if (!strcmp(c, "KD") && i + 1 < argc) { int k = atoi(argv[++i]) & 255; G.in.keysNew[k] = !G.in.keys[k]; G.in.keys[k] = 1; }
+        else if (!strcmp(c, "KU") && i + 1 < argc) { int k = atoi(argv[++i]) & 255; G.in.keys[k] = 0; G.in.keysNew[k] = 0; }
+        else if (!strcmp(c, "I") && i + 1 < argc) { int h = atoi(argv[++i]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h) printf("ink oi%d #%d ink %d inkparam 0x%x effect %d effparam 0x%x hidden %d img %d\n", h, k, o->oi->ink, o->oi->inkparam, o->effect, o->effparam, o->hidden, obj_image(o)); } }
+        else if (!strcmp(c, "EA") && i + 2 < argc) { int h = atoi(argv[i + 1]), a = atoi(argv[i + 2]); i += 2; for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h) { o->effect = 0x1000; o->effparam = (o->effparam & 0xFFFFFF) | ((unsigned)a << 24); } } }
+        else if (!strcmp(c, "CN") && i + 2 < argc) { int h = atoi(argv[i + 1]), v = atoi(argv[i + 2]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h && o->type == 7) o->cv = VI(v); } i += 2; }
         else if (!strcmp(c, "A") && i + 3 < argc) { int h = atoi(argv[i + 1]), ix = atoi(argv[i + 2]), v = atoi(argv[i + 3]); for (int k = 0; k < G.nobjslots; k++) { Obj *o = G.obj[k]; if (o && !o->dead && o->oi->handle == h && ix < o->nval) o->val[ix] = VI(v); } i += 3; }
         else if (!strcmp(c, "u")) { G.in.t[0].down = 0; G.in.t[0].ended = 1; }
         else if (!strcmp(c, "c") && i + 2 < argc) { G.in.t[0].down = 1; G.in.t[0].isnew = 1; G.in.t[0].x = atoi(argv[i + 1]); G.in.t[0].y = atoi(argv[i + 2]); i += 2; tick(3); G.in.t[0].down = 0; G.in.t[0].ended = 1; tick(2); }

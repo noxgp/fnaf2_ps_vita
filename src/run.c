@@ -253,7 +253,7 @@ static void frame_preload(void) {
     for (int i = 0; i < G.ng; i++) for (int k = 0; k < G.g[i].na; k++) { Evt *a = &G.g[i].a[k]; if (a->type == -5 && a->np && a->p[0].ptr) preload_oi(a->p[0].b, seen); }
     free(seen); logf_("preload %u ms", plat_ms() - t0);
 }
-int g_hideFlashUI;
+int g_hideFlashUI, g_voHide;
 void frame_start(int idx) {
     frame_end(); fa_reset();
     G.fi = idx; frame_parse(idx);
@@ -271,7 +271,7 @@ void frame_start(int idx) {
     logf_("frame %d '%s' %dx%d objects %d groups %d (textures %ld KB)", idx, G.fname, G.fw, G.fh, G.nobjslots, G.ng, cacheBytes >> 10);
 }
 void frame_tick(void) {
-    ta_reset();
+    ta_reset(); vopt_input();
     G.loop++; G.timer += G.timerDelta;
     int any = -1; for (int i = 0; i < MAXTOUCH; i++) if (G.in.t[i].down) { any = i; break; }
     G.mclick = 0;
@@ -370,6 +370,7 @@ void frame_draw(void) {
         for (; k < n && list[k]->layer <= L; k++) {
             Obj *o = list[k]; if (o->layer != L || ly->hidden) continue;
             int blend; unsigned tint = obj_tint(o, &blend); float x = o->x - G.winx, y = o->y - G.winy; // objects are in frame space
+            if (g_voHide && o->layer == 1 && !(o->oi->name && (!strncmp(o->oi->name, "btnBack", 7) || !strncmp(o->oi->name, "cursor", 6)))) continue; // Options > Vita Options page: the game's own rows make room for ours
             if (g_hideFlashUI && o->type == 2 && o->oi->name && (!strncmp(o->oi->name, "hudFlashlightHitbox", 19) || !strncmp(o->oi->name, "hudFlashlightCorner", 19) || !strncmp(o->oi->name, "hudFlashlightText", 17))) continue; // Settings > Touch flashlight frame: Hidden (the touch area still works)
             if (o->type == 2 || (o->type >= 32 && o->oi->ext_kind == XK_KYSO)) { int im = obj_image(o); if (im >= 0) draw_img(im, x, y, o->sx, o->sy, o->angle, tint, blend, 1); }
             else if (o->type >= 32) plat_persp(x, y, o->w, o->h, ext_persp_fb(o));

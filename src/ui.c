@@ -43,20 +43,21 @@ void ui_save(void) {
 }
 
 // ---------------- text ----------------
-typedef struct { char s[96]; int px; unsigned col; struct Tex *t; int w, h; unsigned used; } TCache;
+typedef struct { char s[96]; int px, font; unsigned col; struct Tex *t; int w, h; unsigned used; } TCache;
 static TCache tc[48]; static unsigned tcTick;
-static TCache *text(const char *s, int px, unsigned col) {
+static TCache *text_f(const char *s, int px, unsigned col, int font) {
     TCache *lru = &tc[0];
     for (int i = 0; i < 48; i++) {
-        if (tc[i].t && tc[i].px == px && tc[i].col == col && !strcmp(tc[i].s, s)) { tc[i].used = ++tcTick; return &tc[i]; }
+        if (tc[i].t && tc[i].px == px && tc[i].col == col && tc[i].font == font && !strcmp(tc[i].s, s)) { tc[i].used = ++tcTick; return &tc[i]; }
         if (tc[i].used < lru->used) lru = &tc[i];
     }
     if (lru->t) { plat_tex_free(lru->t); lru->t = NULL; }
-    int w, h; font_render(px, s, 0, 0, 0, 0, &w, &h, 1, 0);
-    uint8_t *pxs = font_render(px, s, w + 4, h, 0, (int)col, &lru->w, &lru->h, 0, 0); if (!pxs) return NULL;
+    font_select(font); int w, h; font_render(px, s, 0, 0, 0, 0, &w, &h, 1, 0);
+    uint8_t *pxs = font_render(px, s, w + 4, h, 0, (int)col, &lru->w, &lru->h, 0, 0); font_select(0); if (!pxs) return NULL;
     lru->t = plat_tex(lru->w, lru->h, 0, pxs, lru->w * 4); free(pxs);
-    snprintf(lru->s, sizeof lru->s, "%s", s); lru->px = px; lru->col = col; lru->used = ++tcTick; return lru;
+    snprintf(lru->s, sizeof lru->s, "%s", s); lru->px = px; lru->col = col; lru->font = font; lru->used = ++tcTick; return lru;
 }
+static TCache *text(const char *s, int px, unsigned col) { return text_f(s, px, col, 0); }
 static void draw_text(const char *s, int px, unsigned col, float x, float y, int align) { // align: 0 left, 1 centre, 2 right
     TCache *c = text(s, px, col); if (!c || !c->t) return;
     if (align == 1) x -= c->w / 2.0f; else if (align == 2) x -= c->w;
@@ -139,7 +140,9 @@ static void row(int i, const char *label, const char *value, int dim) {
         char v[96]; snprintf(v, sizeof v, s && !dim ? "<  %s  >" : "%s", value); draw_text(v, 28, dim ? 0x808080 : (s ? 0xFFE070 : 0xC8C8C8), panelX + panelW - 36, y + 8, 2); }
     else draw_text(label, 28, c, panelX + panelW / 2, y + 8, 1);
 }
+static void vo_draw(void);
 void ui_draw(void) {
+    vo_draw();
     if (!open_) return;
     build();
     plat_rect(0, 0, G.w, G.h, 0x000000B4u);
@@ -172,6 +175,13 @@ void ui_draw(void) {
     }
     if (page == P_MAIN) draw_text("Cross: select    Circle / Start: resume    Left / Right: change", 20, 0x808080, G.w / 2.0f, y0 + h + 14, 1);
 }
+
+// ---------------- Vita Options page inside the game's Options screen (forward) ----------------
+static int vo_open; static Obj voKey; static OI voOI;
+static int on_options(void);
+static void vo_buttons(unsigned pressed);
+static void vo_place(Obj *cursor);
+static void vo_entry_box(float *x, float *y, float *w, float *h);
 
 // ---------------- button navigation in the game's own menus ----------------
 static int navFrame = -1, nNavOi, navOn; static uint16_t navOi[64]; static Obj *navSel;
@@ -225,6 +235,7 @@ static void nav_items(void) {
                                                      nit[k].tx >= e.x && nit[k].tx < e.x + e.w && nit[k].ty >= e.y && nit[k].ty < e.y + e.h) { dup = 1; if (!o->hidden && nit[k].key != o) nit[k] = e; break; }
         if (!dup) nit[nn++] = e;
     }
+    if (!vo_open && nn < 96 && on_options()) { NavItem e; e.key = &voKey; vo_entry_box(&e.x, &e.y, &e.w, &e.h); e.tx = e.x + e.w / 2; e.ty = e.y + e.h / 2; nit[nn++] = e; } // our "Vita Options" row
 }
 static NavItem *nav_first(void) { NavItem *b = NULL; float bs = 1e18f; for (int i = 0; i < nn; i++) { float k = (float)(int)((nit[i].y + nit[i].h / 2) / 24) * 10000 + nit[i].x + nit[i].w / 2; if (k < bs) { bs = k; b = &nit[i]; } } return b; }
 static NavItem *nav_find(Obj *key) { for (int i = 0; i < nn; i++) if (nit[i].key == key) return &nit[i]; return NULL; }
@@ -238,6 +249,7 @@ void nav_hide(void) { navOn = 0; }
 static void nav_blip(void) { static int h = -2; if (h == -2) h = snd_find("blip3"); if (h >= 0) snd_play(h, 2, 1); }
 int nav_update(unsigned pressed, int *tapx, int *tapy) {
     if (navFrame != G.fi) nav_scan();
+    if (vo_open) { if (pressed & (UB_UP | UB_DOWN | UB_LEFT | UB_RIGHT | UB_CROSS | UB_CIRCLE | UB_SQUARE)) { navOn = 1; vo_buttons(pressed); } return 0; }
     if (!nNavOi || !(pressed & (UB_UP | UB_DOWN | UB_LEFT | UB_RIGHT | UB_CROSS | UB_CIRCLE))) return 0;
     nav_items(); if (!nn) return 0;
     NavItem *cur = nav_find(navSel);
@@ -272,13 +284,109 @@ int nav_update(unsigned pressed, int *tapx, int *tapy) {
     return 0;
 }
 void nav_place(void) { // no box of our own: the game's own arrow cursor goes next to the selected item, where a touch would put it
-    if (!navOn || open_) return;
+    if (open_) return;
     Obj *cur = NULL; for (int i = 0; i < G.nobjslots && !cur; i++) { Obj *c = G.obj[i]; if (c && !c->dead && c->oi->name && !strncmp(c->oi->name, "cursor", 6)) cur = c; }
     if (!cur) return; // only the menu screens have the game's cursor (keeps this off the office and minigames)
+    if (vo_open) { vo_place(cur); return; }
+    if (!navOn) return;
     if (navFrame != G.fi) nav_scan();
     nav_items(); NavItem *e = nav_find(navSel); if (!e) { e = nav_first(); if (!e) return; navSel = e->key; } // the selected button went away (new screen, dialog): start at the first one
     for (int i = 0; i < G.nobjslots; i++) { Obj *c = G.obj[i];
         if (!c || c->dead || !c->oi->name || strncmp(c->oi->name, "cursor", 6)) continue;
+        if (e->key == &voKey) { c->x = (int)e->x - 32; c->y = (int)(e->y + e->h / 2); continue; }
         int l, t, r, b; obj_rect(e->key, &l, &t, &r, &b); c->x = l - 32; c->y = (t + b) / 2; } // like the game: X = left edge - 32, Y = the middle of the button
 }
 void nav_debug(void) { if (navFrame != G.fi) nav_scan(); nav_items(); printf("selected %s\n", navSel && navSel->oi->name ? navSel->oi->name : "-"); for (int i = 0; i < nn; i++) printf("item %d key #%d '%s' box %.0f,%.0f %.0fx%.0f tap %.0f,%.0f\n", i, nit[i].key->idx, nit[i].key->oi->name ? nit[i].key->oi->name : "", nit[i].x, nit[i].y, nit[i].w, nit[i].h, nit[i].tx, nit[i].ty); }
+
+// ---------------- Vita Options page inside the game's Options screen ----------------
+// The game's Options screen has a free spot under "Forced Subtitles": "Vita Options" goes there, in the same
+// two-column layout (small label, big value under it). Its page shows the Vita-only settings the same way;
+// the game's own rows are hidden meanwhile, its Back button and >> cursor stay.
+#define VO_LPX 24   // label size (the game's option labels)
+#define VO_VPX 44   // value size
+enum { C_LAYOUT, C_FLASH, C_MAP, C_BIND0 };
+typedef struct { int col, row; const char *label; int id; } VoCell;
+static const VoCell voMain[] = {{0, 0, "Control Layout", C_LAYOUT}, {0, 1, "Flashlight Frame", C_FLASH}, {1, 0, "Button Mapping", C_MAP}};
+static const VoCell voMap[] = {{0, 0, "L Button", C_BIND0}, {1, 0, "R Button", C_BIND0 + 1}, {0, 1, "Cross", C_BIND0 + 2}, {1, 1, "Circle", C_BIND0 + 3},
+                               {0, 2, "Square", C_BIND0 + 4}, {1, 2, "Triangle", C_BIND0 + 5}, {0, 3, "Control Layout", C_LAYOUT}};
+static const char *voAct[A_COUNT] = {"None", "Monitor", "Mask", "Flashlight", "Left Light", "Right Light", "Side Light", "Music Box", "Mute Call"};
+static int vo_page, vo_sel; static unsigned voEat; static int voOptFrame = -1, voOptIs;
+static int vo_n(void) { return vo_page ? (int)(sizeof voMap / sizeof voMap[0]) : (int)(sizeof voMain / sizeof voMain[0]); }
+static const VoCell *vo_cell(int i) { return vo_page ? &voMap[i] : &voMain[i]; }
+static int on_options(void) { // the game's Options screen (it has the Forced Subtitles button)
+    if (voOptFrame != G.fi) { voOptFrame = G.fi; voOptIs = 0; voOI.name = "vitaOptions"; voKey.oi = &voOI; voKey.idx = -1; }
+    if (voOptIs) return 1;
+    for (int i = 0; i < G.nobjslots; i++) { Obj *o = G.obj[i]; if (o && !o->dead && o->oi->name && !strncmp(o->oi->name, "btnSubsForced", 13)) { voOptIs = 1; return 1; } }
+    return 0;
+}
+static const char *vo_value(int id) {
+    if (id == C_LAYOUT) return layoutName[ui_cfg.layout];
+    if (id == C_FLASH) return ui_cfg.hideflash ? "Hidden" : "Shown";
+    if (id == C_MAP) return "Open";
+    return voAct[ui_action_for(id - C_BIND0)];
+}
+static float col_x(int col) { return col ? 760 : 264; }
+static void value_box(const char *v, int col, int row, float *x, float *y, float *w, float *h) {
+    TCache *c = text_f(v, VO_VPX, 0xFFFFFF, 1); float tw = c ? c->w : 100, th = c ? c->h : 50;
+    *w = tw; *h = th; *x = col_x(col) - tw / 2; *y = 136 + row * 160 - th / 2;
+}
+static void vo_entry_box(float *x, float *y, float *w, float *h) { value_box("Open", 1, 3, x, y, w, h); }
+static void vo_set_open(int on) { vo_open = on; g_voHide = on; vo_page = 0; vo_sel = 0; if (!on) navSel = &voKey; }
+static void vo_back(void) { nav_blip(); if (vo_page) { vo_page = 0; vo_sel = 2; } else vo_set_open(0); }
+static void vo_activate(int i, int d) {
+    int n = vo_n(); if (i >= n) { vo_back(); return; }
+    int id = vo_cell(i)->id; nav_blip();
+    if (id == C_MAP) { vo_page = 1; vo_sel = 0; return; }
+    if (id == C_LAYOUT) ui_cfg.layout = (ui_cfg.layout + d + NLAYOUT) % NLAYOUT;
+    else if (id == C_FLASH) ui_cfg.hideflash = !ui_cfg.hideflash;
+    else { int k = id - C_BIND0; if (ui_cfg.layout != LAYOUT_CUSTOM) { for (int j = 0; j < NBIND; j++) ui_cfg.custom[j] = layoutMap[ui_cfg.layout][j]; ui_cfg.layout = LAYOUT_CUSTOM; }
+        ui_cfg.custom[k] = (ui_cfg.custom[k] + d + A_COUNT) % A_COUNT; }
+    ui_save();
+}
+static void vo_center(int i, float *x, float *y) { if (i >= vo_n()) { *x = 907; *y = 696; return; } const VoCell *c = vo_cell(i); *x = col_x(c->col); *y = 136 + c->row * 160; }
+static void vo_buttons(unsigned pressed) {
+    int n = vo_n() + 1; // + Back
+    if (pressed & UB_CIRCLE) { vo_back(); return; }
+    if (pressed & UB_CROSS) { vo_activate(vo_sel, 1); return; }
+    if (pressed & UB_SQUARE) { if (vo_sel < vo_n()) vo_activate(vo_sel, -1); return; }
+    int dx = (pressed & UB_RIGHT) ? 1 : (pressed & UB_LEFT) ? -1 : 0, dy = (pressed & UB_DOWN) ? 1 : (pressed & UB_UP) ? -1 : 0; if (!dx && !dy) return;
+    float cx, cy; vo_center(vo_sel, &cx, &cy); int best = -1; float bs = 1e9f;
+    for (int i = 0; i < n; i++) { if (i == vo_sel) continue; float x, y; vo_center(i, &x, &y); float ax = x - cx, ay = y - cy;
+        float along = dx ? ax * dx : ay * dy, perp = dx ? fabsf(ay) : fabsf(ax);
+        if (along <= 8 || (dy && perp > along * 1.5f)) continue; float sc = along + perp * 2.5f; if (sc < bs) { bs = sc; best = i; } }
+    if (best < 0 && dy) best = dy > 0 ? (vo_sel + 1) % n : (vo_sel + n - 1) % n; // past the end of a column: the next item, then around
+    if (best >= 0 && best != vo_sel) { vo_sel = best; nav_blip(); }
+}
+static void vo_place(Obj *cursor) {
+    if (!navOn) { cursor->x = -999; cursor->y = -999; return; }
+    if (vo_sel >= vo_n()) { cursor->x = 854 - 32; cursor->y = 696; return; }
+    const VoCell *c = vo_cell(vo_sel); float x, y, w, h; value_box(vo_value(c->id), c->col, c->row, &x, &y, &w, &h); cursor->x = (int)x - 32; cursor->y = (int)(y + h / 2);
+}
+static void eat(int i) { Touch *t = &G.in.t[i]; t->isnew = 0; t->down = 0; t->ended = 0; voEat |= 1u << i; }
+// called at the start of every game tick: our page takes the touches it uses, and all of them while it is open
+void vopt_input(void) {
+    if (!on_options()) { if (vo_open) vo_set_open(0); voEat = 0; return; }
+    for (int i = 0; i < MAXTOUCH; i++) {
+        Touch *t = &G.in.t[i];
+        if (t->isnew) {
+            voEat &= ~(1u << i); float x = t->x + G.winx, y = t->y + G.winy;
+            if (!vo_open) { if (x >= 560 && x < 960 && y >= 536 && y < 660) { eat(i); nav_blip(); vo_set_open(1); } continue; }
+            eat(i);
+            if (x >= 840 && x < 975 && y >= 650 && y < 745) { vo_sel = vo_n(); vo_back(); continue; }
+            for (int k = 0; k < vo_n(); k++) { const VoCell *c = vo_cell(k); float x0 = c->col ? 560 : 64, y0 = 56 + c->row * 160;
+                if (x >= x0 && x < x0 + 400 && y >= y0 && y < y0 + 116) { vo_sel = k; vo_activate(k, 1); break; } }
+            continue;
+        }
+        if (voEat >> i & 1) { if (t->ended) voEat &= ~(1u << i); t->down = 0; t->ended = 0; }
+        else if (vo_open) eat(i);
+    }
+}
+static void label_at(const char *s, int col, int row) { TCache *c = text(s, VO_LPX, 0xFFFFFF); if (!c || !c->t) return;
+    float x = col_x(col) - c->w / 2.0f, y = 104 + row * 160 - c->h; float xy[8] = {x, y, x + c->w, y, x + c->w, y + c->h, x, y + c->h}; plat_quad(c->t, 0, 0, 1, 1, xy, 0xFFFFFFFF, 0); }
+static void value_at(const char *v, int col, int row) { TCache *c = text_f(v, VO_VPX, 0xFFFFFF, 1); if (!c || !c->t) return;
+    float x, y, w, h; value_box(v, col, row, &x, &y, &w, &h); float xy[8] = {x, y, x + w, y, x + w, y + h, x, y + h}; plat_quad(c->t, 0, 0, 1, 1, xy, 0xFFFFFFFF, 0); }
+static void vo_draw(void) {
+    if (!on_options()) return;
+    if (!vo_open) { label_at("Vita Options", 1, 3); value_at("Open", 1, 3); return; }
+    for (int i = 0; i < vo_n(); i++) { const VoCell *c = vo_cell(i); label_at(c->label, c->col, c->row); value_at(vo_value(c->id), c->col, c->row); }
+}

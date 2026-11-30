@@ -323,7 +323,7 @@ int main(void) {
     rt = vita2d_create_empty_texture_rendertarget(SCR_W, SCR_H, SCE_GXM_TEXTURE_FORMAT_A8B8G8R8);
     pool_add(SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, 88u << 20);
     pool_add(SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, 48u << 20);
-    font_init("app0:data/font.ttf");
+    font_init("app0:data/font.ttf"); font_init_alt("app0:data/font_mono.ttf");
     // game data: inside the VPK (personal builds) or in ux0:data/fnaf2/game (made from your own APK with tools/build_data.py)
     if (app_load("app0:data") && app_load("ux0:data/fnaf2/game")) { logf_("data missing"); missing_data(); sceKernelExitProcess(0); return 0; }
     snprintf(G.savedir, sizeof G.savedir, "ux0:data/fnaf2/save");

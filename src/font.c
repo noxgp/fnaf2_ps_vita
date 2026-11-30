@@ -3,14 +3,18 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
 #include "stb_truetype.h"
-static stbtt_fontinfo fi; static uint8_t *ttf; static int ok;
-int font_init(const char *path) {
+// font 0: the text font; font 1: the monospace one used for the Vita Options values (falls back to font 0)
+static stbtt_fontinfo fonts[2], *cf = &fonts[0]; static uint8_t *ttf[2]; static int oks[2], ok;
+static int load_font(int k, const char *path) {
     FILE *f = fopen(path, "rb"); if (!f) { logf_("font %s missing", path); return -1; }
-    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET); ttf = malloc(sz);
-    if (fread(ttf, 1, sz, f) != (size_t)sz) { fclose(f); return -1; }
+    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET); ttf[k] = malloc(sz);
+    if (fread(ttf[k], 1, sz, f) != (size_t)sz) { fclose(f); return -1; }
     fclose(f);
-    ok = stbtt_InitFont(&fi, ttf, stbtt_GetFontOffsetForIndex(ttf, 0)); return ok ? 0 : -1;
+    oks[k] = stbtt_InitFont(&fonts[k], ttf[k], stbtt_GetFontOffsetForIndex(ttf[k], 0)); return oks[k] ? 0 : -1;
 }
+int font_init(const char *path) { int r = load_font(0, path); ok = oks[0]; return r; }
+int font_init_alt(const char *path) { return load_font(1, path); }
+void font_select(int k) { if (k == 1 && oks[1]) { cf = &fonts[1]; ok = 1; } else { cf = &fonts[0]; ok = oks[0]; } }
 static int utf8(const unsigned char **p) {
     const unsigned char *s = *p; int c = *s++;
     if (c >= 0xF0 && s[0] && s[1] && s[2]) { c = ((c & 7) << 18) | ((s[0] & 63) << 12) | ((s[1] & 63) << 6) | (s[2] & 63); s += 3; }
@@ -18,13 +22,13 @@ static int utf8(const unsigned char **p) {
     else if (c >= 0xC0 && s[0]) { c = ((c & 31) << 6) | (s[0] & 63); s += 1; }
     *p = s; return c;
 }
-static float adv(int cp, float scale) { int a, l; stbtt_GetCodepointHMetrics(&fi, cp, &a, &l); return a * scale; }
+static float adv(int cp, float scale) { int a, l; stbtt_GetCodepointHMetrics(cf, cp, &a, &l); return a * scale; }
 typedef struct Line { const unsigned char *s, *e; float w; } Line;
 uint8_t *font_render(int px, const char *text, int w, int h, int flags, int color, int *outw, int *outh, int measure_only, int maxw) {
     *outw = w; *outh = h;
     if (!ok) { if (measure_only) { *outw = (int)(strlen(text) * px * 0.55f); *outh = px; } return NULL; }
     if (px <= 0) px = 12;
-    float scale = stbtt_ScaleForMappingEmToPixels(&fi, (float)px); int asc, desc, gap; stbtt_GetFontVMetrics(&fi, &asc, &desc, &gap);
+    float scale = stbtt_ScaleForMappingEmToPixels(cf, (float)px); int asc, desc, gap; stbtt_GetFontVMetrics(cf, &asc, &desc, &gap);
     float lineh = (asc - desc + gap) * scale, base = asc * scale; int wrapw = measure_only ? maxw : w;
     Line lines[128]; int nl = 0; const unsigned char *p = (const unsigned char *)text;
     while (nl < 128) {
@@ -52,10 +56,10 @@ uint8_t *font_render(int px, const char *text, int w, int h, int flags, int colo
         float x = (flags & 1) ? (w - lines[i].w) / 2 : (flags & 2) ? w - lines[i].w : 0; const unsigned char *q = lines[i].s;
         while (q < lines[i].e) {
             int cp = utf8(&q); if (cp == '\r') continue;
-            int x0, yy0, x1, y1; stbtt_GetCodepointBitmapBox(&fi, cp, scale, scale, &x0, &yy0, &x1, &y1);
+            int x0, yy0, x1, y1; stbtt_GetCodepointBitmapBox(cf, cp, scale, scale, &x0, &yy0, &x1, &y1);
             int gw = x1 - x0, gh = y1 - yy0;
             if (gw > 0 && gh > 0 && gw <= 160 && gh <= 160) {
-                stbtt_MakeCodepointBitmap(&fi, gb, gw, gh, gw, scale, scale, cp);
+                stbtt_MakeCodepointBitmap(cf, gb, gw, gh, gw, scale, scale, cp);
                 int dx = (int)floorf(x + 0.5f) + x0, dy = (int)floorf(y0 + i * lineh + base + 0.5f) + yy0;
                 for (int yy = 0; yy < gh; yy++) { int ty = dy + yy; if (ty < 0 || ty >= h) continue;
                     for (int xx = 0; xx < gw; xx++) { int tx = dx + xx; if (tx < 0 || tx >= w) continue; uint8_t *d = &buf[(ty * w + tx) * 4 + 3]; int v = *d + gb[yy * gw + xx]; *d = (uint8_t)(v > 255 ? 255 : v); } }

@@ -127,7 +127,7 @@ void ext_create(Obj *o); void ext_destroy(Obj *o); void ext_handle(Obj *o); void
 int ext_cond(Obj *o, Evt *c, int num); void ext_act(Obj *o, Evt *a, int num); Val ext_exp(Obj *o, int num);
 int touch_over(Obj *o, int ti);
 // font.c
-int font_init(const char *ttf);
+int font_init(const char *ttf); int font_init_alt(const char *ttf); void font_select(int k);
 uint8_t *font_render(int px, const char *text, int w, int h, int flags, int color, int *outw, int *outh, int measure_only, int maxw);
 // audio.c
 void snd_init(void); void snd_preload_all(void); void snd_play(int handle, int chan, int loops); void snd_stop_chan(int chan); void snd_stop_all(void); void snd_stop_sample(int handle);
@@ -142,6 +142,7 @@ void plat_quad(struct Tex *t, float u0, float v0, float u1, float v1, const floa
 void plat_rect(float x, float y, float w, float h, unsigned rgba);
 void plat_persp(float x, float y, float w, float h, float fb);
 void plat_vibrate(int ms);
-extern int g_hideFlashUI; int obj_shown(struct Obj *o); // Vita settings: hide the touchscreen flashlight frame
+extern int g_hideFlashUI, g_voHide;
+void vopt_input(void); int obj_shown(struct Obj *o); // Vita settings: hide the touchscreen flashlight frame
 unsigned plat_ms(void);
 #endif

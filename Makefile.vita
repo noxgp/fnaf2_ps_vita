@@ -34,7 +34,8 @@ build/fnaf2.vpk: build/eboot.bin build/param.sfo
 	  -a vpk/sce_sys/livearea/contents/bg.png=sce_sys/livearea/contents/bg.png \
 	  -a vpk/sce_sys/livearea/contents/startup.png=sce_sys/livearea/contents/startup.png \
 	  -a vpk/sce_sys/livearea/contents/template.xml=sce_sys/livearea/contents/template.xml \
-	  $(foreach f,$(wildcard $(DATA)/*.ttf $(DATA)/*.ccn $(DATA)/*.pak $(DATA)/*.wav),-a $(f)=data/$(notdir $(f))) $@
+	  -a vpk/data/font_mono.ttf=data/font_mono.ttf \
+	  $(foreach f,$(filter-out %/font_mono.ttf,$(wildcard $(DATA)/*.ttf $(DATA)/*.ccn $(DATA)/*.pak $(DATA)/*.wav)),-a $(f)=data/$(notdir $(f))) $@
 
 clean:
 	rm -rf build
