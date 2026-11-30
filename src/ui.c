@@ -192,7 +192,8 @@ static int nav_rect(Obj *o, float *x, float *y, float *w, float *h) {
     if (*w < 8 || *h < 8 || *w > G.w * 0.8f || *h > G.h * 0.8f) return 0; // skip dots and full-screen touch zones
     return *x + *w > 0 && *y + *h > 0 && *x < G.w && *y < G.h;
 }
-static int is_target(Obj *o) { if (!o || o->dead) return 0; for (int i = 0; i < nNavOi; i++) if (o->oi->handle == navOi[i]) return 1; return 0; }
+static int is_cursor(Obj *o) { return o->oi->name && !strncmp(o->oi->name, "cursor", 6); } // the game's own >> cursor, which nav_place moves: never a menu item
+static int is_target(Obj *o) { if (!o || o->dead || is_cursor(o)) return 0; for (int i = 0; i < nNavOi; i++) if (o->oi->handle == navOi[i]) return 1; return 0; }
 // the items: visible objects the game reacts to, and hidden touch zones that sit on a visible button (highlight the button, tap the zone)
 typedef struct { Obj *key; float x, y, w, h, tx, ty; } NavItem;
 static NavItem nit[96]; static int nn;
@@ -203,7 +204,7 @@ static void nav_items(void) {
         NavItem e = {o, x, y, w, h, x + w / 2, y + h / 2};
         if (o->hidden) { // a hidden zone counts only when a visible object is under its centre
             Obj *vis = NULL; float vx = 0, vy = 0, vw = 0, vh = 0;
-            for (int j = 0; j < G.nobjslots; j++) { Obj *v = G.obj[j]; float a, bb, c, d; if (!v || v == o || v->type != 2 || !obj_shown(v) || !nav_rect(v, &a, &bb, &c, &d)) continue;
+            for (int j = 0; j < G.nobjslots; j++) { Obj *v = G.obj[j]; float a, bb, c, d; if (!v || v == o || v->type != 2 || is_cursor(v) || !obj_shown(v) || !nav_rect(v, &a, &bb, &c, &d)) continue;
                 float ox0 = a > x ? a : x, oy0 = bb > y ? bb : y, ox1 = a + c < x + w ? a + c : x + w, oy1 = bb + d < y + h ? bb + d : y + h; // most of the object lies inside the zone
                 if (ox1 > ox0 && oy1 > oy0 && (ox1 - ox0) * (oy1 - oy0) >= c * d * 0.6f && (!vis || c * d < vw * vh)) { vis = v; vx = a; vy = bb; vw = c; vh = d; } }
             if (!vis) { // or a backdrop label (e.g. "Back" drawn into the background layer)
@@ -250,7 +251,12 @@ int nav_update(unsigned pressed, int *tapx, int *tapy) {
     }
     if (pressed & UB_CROSS) { *tapx = (int)cur->tx; *tapy = (int)cur->ty; return 1; }
     float cx = cur->x + cur->w / 2, cy = cur->y + cur->h / 2;
-    if (pressed & (UB_UP | UB_DOWN)) { // up / down walk the items in reading order, like a list
+    if (pressed & (UB_UP | UB_DOWN)) { // up / down: the nearest item straight above / below (columns, like the Options screen), otherwise the next one in reading order
+        int dy = (pressed & UB_DOWN) ? 1 : -1; NavItem *bestv = NULL; float bsv = 1e9f;
+        for (int i = 0; i < nn; i++) { if (&nit[i] == cur) continue;
+            float ax = nit[i].x + nit[i].w / 2 - cx, ay = nit[i].y + nit[i].h / 2 - cy, along = ay * dy, perp = fabsf(ax);
+            if (along <= 8 || perp > along * 1.5f) continue; float sc = along + perp * 2.5f; if (sc < bsv) { bsv = sc; bestv = &nit[i]; } }
+        if (bestv) { navSel = bestv->key; nav_blip(); return 0; }
         int ord[96]; float key[96]; int n = 0, at = 0;
         for (int i = 0; i < nn; i++) { float k = (float)(int)((nit[i].y + nit[i].h / 2) / 24) * 10000 + nit[i].x + nit[i].w / 2; int j = n++;
             while (j > 0 && key[j - 1] > k) { ord[j] = ord[j - 1]; key[j] = key[j - 1]; j--; } ord[j] = i; key[j] = k; }
