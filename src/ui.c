@@ -233,6 +233,8 @@ static int has_back(Obj *o) {
     return 0;
 }
 void nav_hide(void) { navOn = 0; }
+// the game's own menu blip (blip3 on channel 3), which the PC version plays when the arrow keys move the cursor
+static void nav_blip(void) { static int h = -2; if (h == -2) h = snd_find("blip3"); if (h >= 0) snd_play(h, 2, 1); }
 int nav_update(unsigned pressed, int *tapx, int *tapy) {
     if (navFrame != G.fi) nav_scan();
     if (!nNavOi || !(pressed & (UB_UP | UB_DOWN | UB_LEFT | UB_RIGHT | UB_CROSS | UB_CIRCLE))) return 0;
@@ -244,7 +246,7 @@ int nav_update(unsigned pressed, int *tapx, int *tapy) {
     }
     if (!navOn || !cur) { // the first press only shows the highlight on the top-left item
         if (!cur) cur = nav_first();
-        navSel = cur->key; navOn = 1; if (!(pressed & UB_CROSS)) return 0;
+        navSel = cur->key; navOn = 1; if (!(pressed & UB_CROSS)) { nav_blip(); return 0; }
     }
     if (pressed & UB_CROSS) { *tapx = (int)cur->tx; *tapy = (int)cur->ty; return 1; }
     float cx = cur->x + cur->w / 2, cy = cur->y + cur->h / 2;
@@ -253,14 +255,14 @@ int nav_update(unsigned pressed, int *tapx, int *tapy) {
         for (int i = 0; i < nn; i++) { float k = (float)(int)((nit[i].y + nit[i].h / 2) / 24) * 10000 + nit[i].x + nit[i].w / 2; int j = n++;
             while (j > 0 && key[j - 1] > k) { ord[j] = ord[j - 1]; key[j] = key[j - 1]; j--; } ord[j] = i; key[j] = k; }
         for (int i = 0; i < n; i++) if (&nit[ord[i]] == cur) at = i;
-        navSel = nit[ord[(at + ((pressed & UB_DOWN) ? 1 : n - 1)) % n]].key;
+        __typeof__(navSel) prev = navSel; navSel = nit[ord[(at + ((pressed & UB_DOWN) ? 1 : n - 1)) % n]].key; if (navSel != prev) nav_blip();
         return 0;
     }
     int dx = (pressed & UB_RIGHT) ? 1 : -1; NavItem *best = NULL; float bs = 1e9f;
     for (int i = 0; i < nn; i++) { if (&nit[i] == cur) continue;
         float ax = nit[i].x + nit[i].w / 2 - cx, ay = nit[i].y + nit[i].h / 2 - cy, along = ax * dx, perp = fabsf(ay);
         if (along <= 4) continue; float sc = along + perp * 2.5f; if (sc < bs) { bs = sc; best = &nit[i]; } }
-    if (best) navSel = best->key;
+    if (best && best->key != navSel) { navSel = best->key; nav_blip(); }
     return 0;
 }
 void nav_place(void) { // no box of our own: the game's own arrow cursor goes next to the selected item, where a touch would put it
