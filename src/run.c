@@ -174,7 +174,7 @@ Obj *obj_create(int oih, int x, int y, int layer, int hidden, int lohandle) {
     int idx = -1; for (int i = 0; i < MAXOBJ; i++) if (!G.obj[i]) { idx = i; break; }
     if (idx < 0) return NULL;
     Obj *o = calloc(1, sizeof(Obj)); G.obj[idx] = o; if (idx >= G.nobjslots) G.nobjslots = idx + 1;
-    o->idx = idx; o->fixed = ((++G.createCount) << 16) | (unsigned)idx; o->oi = oi; o->type = oi->type;
+    o->idx = idx; { short cc = (short)(G.createCount + 1); if (!cc) cc = 1; G.createCount = (unsigned short)cc; o->fixed = (int)((unsigned)(int)cc << 16) | (idx & 0xFFFF); } /* like CRun: a short counter, reset every frame */ o->oi = oi; o->type = oi->type;
     o->x = x; o->y = y; o->layer = layer < 0 ? 0 : layer >= G.nlayer ? (G.nlayer ? G.nlayer - 1 : 0) : layer;
     o->next = -1; o->nextsel = -1; o->hidden = hidden || !(oi->flags2 & 8); o->z = ++G.zmax;
     o->next = oi->first; oi->first = idx; // like CRun.oi_Insert: new instances go to the head of the object list
@@ -257,12 +257,15 @@ int g_hideFlashUI, g_voHide;
 void frame_start(int idx) {
     frame_end(); fa_reset();
     G.fi = idx; frame_parse(idx);
-    G.winx = G.winy = 0; G.lastwinx = G.lastwiny = 0; G.timer = 0; G.loop = 0; G.zmax = 0; G.zmin = 0; G.quit = 0; G.started = 0;
+    G.createCount = 0; G.winx = G.winy = 0; G.lastwinx = G.lastwiny = 0; G.timer = 0; G.loop = 0; G.zmax = 0; G.zmin = 0; G.quit = 0; G.started = 0;
     if (!(G.newflags & 1)) snd_stop_all();
     for (int i = 0; i < G.nlo; i++) {
         LO *l = &G.lo[i]; OI *oi = oi_get(l->oi); if (!oi || oi->type < 2 || l->ptype != 0) continue;
-        if (oi->name && !strcmp(oi->name, "olivier_Anima.Active") && !(oi->flags2 & 8)) continue; // Custom Night: the hidden editor copy would get its own portrait, name, level and arrows on top of Freddy's slot
-        if (oi->flags2 & 8) { if (oi->oeflags & 0x20000) continue; obj_create(l->oi, l->x, l->y, l->layer, 0, l->handle); }
+        // "Don't create at start" (OEFLAG_DONTCREATEATSTART): like CRun, these editor copies are only templates for Create Object.
+        // Creating them anyway left extra copies in Custom Night (the hidden Freddy slot on top of the real one, and a third
+        // mode-arrow hitzone that the game sometimes picked at random, so an arrow stopped responding until you left the screen)
+        if (oi->oeflags & 0x20000) continue;
+        if (oi->flags2 & 8) obj_create(l->oi, l->x, l->y, l->layer, 0, l->handle);
         else if (oi->type != 4) obj_create(l->oi, l->x, l->y, l->layer, 1, l->handle);
     }
     globals_load();
