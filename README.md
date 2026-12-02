@@ -69,6 +69,9 @@ The generated `game` folder contains the game's files. Keep it for yourself and 
 
 ## Changelog
 
+**v1.0.4**
+- Custom Night: the arrows (for example the challenge arrows) no longer stop responding at random until you leave the screen. The port created editor-only template objects that Android doesn't create, so the game sometimes gave an arrow an unused touch zone
+
 **v1.0.3**
 - Call subtitles no longer freeze after about 48 seconds (the sound position overflowed on the Vita)
 - Custom Night: the animatronic names and levels are shown on the right portraits, Withered Freddy's level no longer shows two numbers on top of each other, and both arrows change the right animatronic
