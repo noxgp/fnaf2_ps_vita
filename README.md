@@ -39,6 +39,8 @@ The same settings are also in the game's own **Options** screen under **Vita Opt
 
 ## Installation
 
+> **No computer?** You can do everything with an Android phone: see [PHONE-INSTALL.md](PHONE-INSTALL.md).
+
 You need a Vita with HENkaku/Ensō and VitaShell, plus a PC with **Python 3.8+** and **ffmpeg**. Windows, macOS and Linux all work.
 
 1. **Get the APK.** Use the FNaF 2 Android APK from your own purchase.
