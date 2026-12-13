@@ -71,6 +71,9 @@ The generated `game` folder contains the game's files. Keep it for yourself and 
 
 ## Changelog
 
+**v1.0.5**
+- New Game: pressing Yes starts a new game from night 1 again, and No goes back to the menu. Before, the dialog's buttons also hit the hidden Continue and 6th Night buttons under them, so Yes started night 6 and No continued the saved night
+
 **v1.0.4**
 - Custom Night: the arrows (for example the challenge arrows) no longer stop responding at random until you leave the screen. The port created editor-only template objects that Android doesn't create, so the game sometimes gave an arrow an unused touch zone
 

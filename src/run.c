@@ -336,7 +336,7 @@ static int zcmp(const void *a, const void *b) {
 }
 // Credit on the title screen, top-right corner: "Ported to PS Vita by Nox" and the update below it,
 // same font, size and colour as the copyright line
-#define CREDIT_UPDATE "Update 4 (v1.0.4)"
+#define CREDIT_UPDATE "Update 4.1 (v1.0.5)"
 static unsigned obj_tint(Obj *o, int *blend);
 static void draw_credit(void) {
     static const char *lines[2] = {"Ported to PS Vita by Nox", CREDIT_UPDATE};

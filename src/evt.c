@@ -308,7 +308,7 @@ static int filter(Evt *c, int kind, Val *v, int k) {
         case F_FLAG: r = (o->vflags >> (k & 31)) & 1; break;
         case F_FIXED: { Val x = VI((int)o->fixed); r = cmp_val(&x, v, k); break; }
         case F_VAR: r = cmp_val(oval(o, k), v, p1->cmp); break;
-        case F_HIDDEN: r = o->hidden; break;
+        case F_HIDDEN: r = o->hidden || (o->layer < G.nlayer && G.layer[o->layer].hidden); break; // like CRun: hiding a layer hides its objects (obHide)
         case F_STR: { Val x = VS(k >= 0 && k < 10 && o->str[k] ? o->str[k] : ""); r = cmp_val(&x, v, p1->cmp); break; }
         case F_MOUSE: r = mouse_over(o); break;
         case F_COUNTER: r = cmp_val(&o->cv, v, k); break;
